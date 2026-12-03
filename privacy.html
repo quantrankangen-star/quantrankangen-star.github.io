@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory Uploader Privacy</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: formal legal notice, calm and exact
+   IDEA: a well-set printed policy sheet
+   PICTURE: one plain table of the data the app touches
+   COLOUR and TYPE: black on white (night: white on near-black), Source Serif 4 body, Inter for headings
+   LAYOUT: one 720px column, section links on top, Vietnamese version below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141414);--ink:light-dark(#161616,#ececec);--mute:light-dark(#5c5c5c,#a8a8a8);--rule:light-dark(#dcdcdc,#333)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 'Source Serif 4',Georgia,serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,18px) 80px}
+h1,h2,h3,nav,table{font-family:Inter,system-ui,sans-serif}
+h1{font-size:clamp(32px,5vw,44px);line-height:1.08;margin:0 0 10px;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:56px 0 8px;padding-top:24px;border-top:2px solid var(--ink)}
+h3{font-size:17px;margin:28px 0 4px}
+p,li{margin:0 0 12px}ul{padding-left:22px}
+.meta{color:var(--mute);font-family:Inter,system-ui,sans-serif;font-size:14px;margin:0 0 20px}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;padding:12px 0;border-block:1px solid var(--rule);margin-bottom:8px}
+a{color:inherit;text-underline-offset:3px}
+a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 16px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;border-bottom:2px solid var(--ink)}
+.blank{border-bottom:1px solid var(--mute);padding:0 40px 0 0;color:var(--mute)}
+html{scroll-padding-top:24px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<h1>Privacy Policy — Factory Uploader</h1>
+<p class="meta">Effective date: 3 December 2026 · Last updated: 3 December 2026</p>
+<nav aria-label="Sections"><a href="#en">English</a><a href="#deletion">Data deletion</a><a href="#vi">Tiếng Việt</a></nav>
+
+<section id="en">
+<h2>English</h2>
+<p>Factory Uploader ("the App") is a private tool used by one individual content creator in Viet Nam ("the Operator") to publish the Operator's own videos to the Operator's own social media accounts. This policy explains what data the App accesses, why, and how it is handled.</p>
+
+<h3>1. Data the App accesses</h3>
+<table class="stack">
+<thead><tr><th>Platform</th><th>Data</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>TikTok</td><td>Basic profile (open ID, display name, avatar); access token</td><td>Identify the connected account; upload videos to drafts or publish them</td></tr>
+<tr><td>Facebook</td><td>Page ID, Page name, Page access token, posts, comments and Page insights</td><td>Publish Reels and posts; read and reply to comments after the Operator approves each reply; weekly performance reports</td></tr>
+<tr><td>Instagram</td><td>Professional account ID, media and insights</td><td>Publish Reels; performance reports</td></tr>
+<tr><td>YouTube</td><td>Channel ID, uploaded video metadata</td><td>Upload and schedule videos</td></tr>
+</tbody>
+</table>
+<p>The App does not collect data from viewers or followers beyond what each platform shows on the Operator's own posts (for example, the text of public comments, so the Operator can reply). It does not use cookies or tracking on any website.</p>
+
+<h3>2. How data is stored</h3>
+<ul>
+<li>Access tokens and the App's working data are stored only on the Operator's own computer, inside a local automation tool (n8n) that is not reachable from the internet.</li>
+<li>Videos and captions are files the Operator created; they are kept on the same computer.</li>
+<li>Statistics are kept for up to 24 months for the Operator's own reports, then deleted.</li>
+</ul>
+
+<h3>3. Sharing</h3>
+<p>The App does not sell, rent or share any data with third parties. Data is sent only to the platform it belongs to (for example, a video is sent to TikTok when it is uploaded to TikTok).</p>
+
+<h3>4. Children</h3>
+<p>The App is not directed at children and is used only by the Operator, who is an adult. Content made for families is published with each platform's audience settings, such as YouTube's "made for kids" setting.</p>
+
+<h3>5. Your rights</h3>
+<p>Anyone whose data appears in the App (for example, a commenter) may ask what data is held about them, ask for it to be corrected, or ask for it to be deleted, using the contact below.</p>
+
+<h3 id="deletion">6. Data deletion</h3>
+<p>To remove the App's access and delete its data:</p>
+<ul>
+<li><strong>TikTok:</strong> Settings and privacy → Security → Manage app permissions → Factory Uploader → Remove access.</li>
+<li><strong>Facebook and Instagram:</strong> Settings → Business integrations (or Apps and websites) → Factory Uploader → Remove.</li>
+<li><strong>YouTube:</strong> myaccount.google.com/permissions → Factory Uploader → Remove access.</li>
+</ul>
+<p>When access is removed, the stored token stops working at once. To have all remaining data about you deleted from the Operator's computer, send a request to the contact below; it is completed within 30 days and confirmed by reply.</p>
+
+<h3>7. Changes</h3>
+<p>The Operator may update this policy. The effective date at the top of this page shows when it last changed.</p>
+
+<h3>8. Contact</h3>
+<p>Privacy requests: <span class="blank">contact email</span></p>
+</section>
+
+<section id="vi" lang="vi">
+<h2>Tiếng Việt</h2>
+<p>Factory Uploader ("Ứng dụng") là công cụ riêng của một cá nhân sáng tạo nội dung tại Việt Nam ("Người vận hành"), dùng để đăng video của chính mình lên các tài khoản mạng xã hội của chính mình. Chính sách này giải thích Ứng dụng truy cập dữ liệu gì, để làm gì và xử lý ra sao.</p>
+
+<h3>1. Dữ liệu Ứng dụng truy cập</h3>
+<table class="stack">
+<thead><tr><th>Nền tảng</th><th>Dữ liệu</th><th>Mục đích</th></tr></thead>
+<tbody>
+<tr><td>TikTok</td><td>Hồ sơ cơ bản (open ID, tên hiển thị, ảnh đại diện); mã truy cập</td><td>Nhận diện tài khoản đã kết nối; đưa video vào nháp hoặc đăng</td></tr>
+<tr><td>Facebook</td><td>ID và tên Trang, mã truy cập Trang, bài viết, bình luận, số liệu Trang</td><td>Đăng Reels và bài viết; đọc và trả lời bình luận sau khi Người vận hành duyệt; báo cáo hằng tuần</td></tr>
+<tr><td>Instagram</td><td>ID tài khoản chuyên nghiệp, nội dung và số liệu</td><td>Đăng Reels; báo cáo</td></tr>
+<tr><td>YouTube</td><td>ID kênh, thông tin video đã tải lên</td><td>Tải lên và hẹn giờ video</td></tr>
+</tbody>
+</table>
+<p>Ứng dụng không thu thập dữ liệu của người xem ngoài những gì nền tảng hiển thị trên bài đăng của Người vận hành (ví dụ nội dung bình luận công khai để trả lời). Không dùng cookie hay theo dõi trên website nào.</p>
+
+<h3>2. Lưu trữ</h3>
+<ul>
+<li>Mã truy cập và dữ liệu làm việc chỉ lưu trên máy tính của Người vận hành, trong công cụ tự động hoá n8n chạy nội bộ, không truy cập được từ internet.</li>
+<li>Video và chú thích là file do Người vận hành tạo, lưu trên cùng máy.</li>
+<li>Số liệu thống kê được giữ tối đa 24 tháng cho báo cáo riêng, sau đó xoá.</li>
+</ul>
+
+<h3>3. Chia sẻ</h3>
+<p>Ứng dụng không bán, cho thuê hay chia sẻ dữ liệu với bên thứ ba. Dữ liệu chỉ gửi tới đúng nền tảng của nó (ví dụ video gửi lên TikTok khi đăng TikTok).</p>
+
+<h3>4. Trẻ em</h3>
+<p>Ứng dụng không dành cho trẻ em và chỉ Người vận hành (người trưởng thành) sử dụng. Nội dung cho gia đình được đăng kèm cài đặt khán giả của từng nền tảng, như "Nội dung dành cho trẻ em" của YouTube.</p>
+
+<h3>5. Quyền của bạn</h3>
+<p>Bất kỳ ai có dữ liệu xuất hiện trong Ứng dụng (ví dụ người bình luận) đều có thể yêu cầu xem, sửa hoặc xoá dữ liệu đó qua địa chỉ liên hệ bên dưới.</p>
+
+<h3>6. Xoá dữ liệu</h3>
+<ul>
+<li><strong>TikTok:</strong> Cài đặt và quyền riêng tư → Bảo mật → Quản lý quyền ứng dụng → Factory Uploader → Xoá quyền truy cập.</li>
+<li><strong>Facebook, Instagram:</strong> Cài đặt → Tiện ích tích hợp cho doanh nghiệp (hoặc Ứng dụng và trang web) → Factory Uploader → Gỡ.</li>
+<li><strong>YouTube:</strong> myaccount.google.com/permissions → Factory Uploader → Xoá quyền truy cập.</li>
+</ul>
+<p>Khi gỡ quyền, mã truy cập đã lưu ngừng hoạt động ngay. Muốn xoá toàn bộ dữ liệu còn lại về bạn trên máy của Người vận hành, hãy gửi yêu cầu tới địa chỉ liên hệ; yêu cầu được xử lý trong 30 ngày và có xác nhận.</p>
+
+<h3>7. Thay đổi</h3>
+<p>Người vận hành có thể cập nhật chính sách này. Ngày hiệu lực ở đầu trang cho biết lần thay đổi gần nhất.</p>
+
+<h3>8. Liên hệ</h3>
+<p>Yêu cầu về quyền riêng tư: <span class="blank">email liên hệ</span></p>
+</section>
+</main>
+</body>
+</html>
