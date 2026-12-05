@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gỏi Cuốn Nhà Làm · Đặt món online</title>
+<meta name="description" content="Menu gỏi cuốn tươi mỗi ngày. Đặt món online, giao tận nơi hoặc gọi món tại bàn bằng mã QR.">
+<meta property="og:title" content="Gỏi Cuốn Nhà Làm · Đặt món online">
+<meta property="og:description" content="Cuốn tươi mỗi ngày · Rau sạch · Nước chấm gia truyền. Bấm để xem menu và đặt món.">
+<meta name="theme-color" content="#2f7d4f">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <h1 id="shopName"></h1>
+    <p id="slogan"></p>
+    <div class="meta" id="meta"></div>
+    <div id="tableBadge"></div>
+  </div>
+</header>
+
+<nav class="tabs"><div class="wrap" id="tabs"></div></nav>
+
+<main class="wrap">
+  <input class="search" id="search" type="search" placeholder="🔍 Tìm món: tôm, chay, combo...">
+  <div id="menu"></div>
+  <footer id="footer"></footer>
+</main>
+
+<div class="cartbar" id="cartbar" hidden>
+  <button id="openCart"><span id="cartCount"></span><span id="cartTotal"></span></button>
+</div>
+
+<div class="overlay" id="overlay" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script src="menu.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
