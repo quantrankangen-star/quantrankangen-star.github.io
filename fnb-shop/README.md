@@ -1,0 +1,153 @@
+# 🍜 F&B Shop – Phần mềm bán hàng online cho quán ăn / đồ uống
+
+Menu đặt món qua **link / QR** (tối ưu điện thoại), thanh toán **VietQR** tự điền số tiền và mã đơn, trang **quản trị** cho chủ quán (đơn hàng, ca làm việc, thực đơn, gia vị & phụ kiện, giá vốn, báo cáo doanh thu – chi phí – lợi nhuận).
+
+- Giao diện 100% tiếng Việt · tiền tệ VNĐ (`45.000đ`) · múi giờ `Asia/Ho_Chi_Minh`
+- Không hard-code tên quán: tên, logo, SĐT, địa chỉ, giờ mở cửa, ngân hàng… đổi trong **Cài đặt**
+
+## Stack đã chốt
+
+| Phần | Công nghệ | Lý do |
+|---|---|---|
+| Backend | **Node.js 22 + Express 5** | Nhẹ, phổ biến, dễ deploy |
+| CSDL | **SQLite** (module `node:sqlite` có sẵn trong Node, không cần biên dịch) | 1 file, không cần cài DB server; sao lưu = copy file |
+| Frontend | HTML + CSS + JavaScript thuần (không cần build) | Tải cực nhanh trên 4G, sửa là chạy |
+| QR | Tự sinh chuỗi chuẩn **VietQR/EMVCo** + thư viện `qrcode` | Không phụ thuộc API bên ngoài, chạy cả khi offline |
+| Upload ảnh | `multer`, ảnh được **nén ở trình duyệt** (WebP, ≤1200px) trước khi gửi | Ảnh 3MB → ~100KB, menu tải nhanh |
+
+Chỉ 3 thư viện: `express`, `multer`, `qrcode`.
+
+## Cài đặt & chạy
+
+Yêu cầu: **Node.js ≥ 22.13** (kiểm tra bằng `node -v`).
+
+```bash
+cd fnb-shop
+npm install
+npm start
+```
+
+- Menu khách: <http://localhost:3000/>
+- Quản trị: <http://localhost:3000/admin>
+
+Lần chạy đầu tiên hệ thống **tự tạo dữ liệu mẫu** (4 danh mục, 14 món, 9 nhóm gia vị/phụ kiện, giá vốn theo tháng/ngày, ~300 đơn hàng trong 3 tuần qua chia theo Ca sáng/chiều/tối) để xem báo cáo ngay.
+
+Các lệnh khác:
+
+```bash
+npm run dev    # chạy & tự khởi động lại khi sửa code
+npm run seed   # XÓA dữ liệu bán hàng & nạp lại dữ liệu mẫu (giữ tài khoản admin + cài đặt)
+npm test       # chạy bộ kiểm thử tự động (dùng CSDL tạm, không ảnh hưởng dữ liệu thật)
+```
+
+Để điện thoại cùng mạng Wi-Fi truy cập thử: mở `http://<IP-máy-tính>:3000` (ví dụ `http://192.168.1.10:3000`).
+
+## Tài khoản admin mặc định
+
+| Tài khoản | Mật khẩu |
+|---|---|
+| `admin` | `admin123` |
+
+➡️ Đăng nhập xong vào **Cài đặt → Đổi tài khoản / mật khẩu** để đổi ngay. Đổi mật khẩu sẽ đăng xuất mọi phiên cũ.
+(Có thể đặt sẵn bằng biến môi trường `ADMIN_USERNAME`, `ADMIN_PASSWORD` trước lần chạy đầu.)
+
+## Đổi tên cửa hàng & thông tin
+
+**Quản trị → Cài đặt → Thông tin cửa hàng**: tên, logo (upload), SĐT, địa chỉ, giờ mở cửa, thông báo ngắn trên menu, bật/tắt nhận đơn, các hình thức nhận (Tại quán / Mang về / Giao hàng).
+
+> **Địa chỉ công khai**: nếu khách truy cập qua tên miền (vd `https://order.tenquan.vn`), điền vào đây để link & QR đặt món dùng đúng địa chỉ.
+
+## Cấu hình ngân hàng VietQR
+
+**Quản trị → Cài đặt → Tài khoản nhận tiền (VietQR)**:
+
+1. Chọn **ngân hàng** (danh sách ~50 ngân hàng kèm mã BIN NAPAS; ngân hàng khác chọn "Khác" và nhập BIN 6 số).
+2. Nhập **số tài khoản** và **tên chủ tài khoản** (tự viết hoa, bỏ dấu).
+3. **Mẫu nội dung chuyển khoản** – bắt buộc có `{code}` (mã đơn), có thể thêm `{table}`, `{phone}`. Mặc định: `Thanh toan {code}`. Nội dung tự bỏ dấu, tối đa 25 ký tự.
+4. (Tùy chọn) Upload **ảnh QR tĩnh dự phòng** và bật "Hiển thị QR dự phòng".
+5. Bấm **Xem thử QR 10.000đ** và quét bằng app ngân hàng để kiểm tra (không cần chuyển thật).
+
+Mỗi đơn hàng, server tự sinh QR với **đúng số tiền của đơn (tính ở server)** và **nội dung chứa mã đơn**, khách chỉ cần quét là app ngân hàng điền sẵn.
+
+## Hướng dẫn nhanh cho chủ quán
+
+| Việc | Ở đâu |
+|---|---|
+| Gửi link menu qua Zalo/SMS, tải QR menu, in QR theo bàn | **QR & Link menu** |
+| Xem / duyệt đơn (có chuông báo đơn mới), xác nhận đã thu tiền, chuyển trạng thái, in phiếu | **Đơn hàng** |
+| Mở ca / đóng ca, cấu hình khung giờ ca tự động | **Ca làm việc** |
+| Thêm/sửa/xóa/sắp xếp danh mục & món, upload ảnh, bật/tắt còn hàng | **Thực đơn** |
+| Nhóm gia vị / topping / phụ kiện: 1 hoặc nhiều lựa chọn, bắt buộc, giá cộng thêm, gán cho món hoặc cả danh mục | **Gia vị & Phụ kiện** |
+| Nhập giá vốn nhanh dạng bảng, theo **ngày** hoặc **tháng**, xem lịch sử | **Giá vốn** |
+| Báo cáo theo ngày / tháng / ca, biểu đồ, xuất CSV (mở bằng Excel) | **Báo cáo** |
+
+**Tham số link menu**: `/?table=5&source=qr` → khách ngồi bàn 5, quét QR tại quán; `/?source=link` → khách đặt qua link gửi. Nguồn đơn hiển thị trên từng đơn.
+
+**Trạng thái đơn**: `Mới` → `Chờ thanh toán` (khách bấm "Tôi đã chuyển khoản") → `Đã xác nhận / Đã thu tiền` → `Đang làm` → `Hoàn thành` / `Hủy`.
+Doanh thu báo cáo tính trên các đơn **Đã thu tiền / Đang làm / Hoàn thành**.
+
+**Ca làm việc**: khi có ca đang mở, mọi đơn mới gắn vào ca đó; khi không mở ca, đơn tự gắn tên ca theo khung giờ cấu hình (mặc định Ca sáng 06–11h, Ca chiều 11–17h, Ca tối 17–24h).
+
+**Giá vốn theo thời điểm**: mỗi lần lưu tạo một bản ghi "hiệu lực từ ngày X" (theo tháng = ngày 01). Báo cáo của một ngày dùng bản ghi gần nhất trước hoặc bằng ngày đó ⇒ đổi giá vốn hôm nay **không làm sai** số liệu các ngày/tháng trước. Giá vốn món = giá vốn món + giá vốn các phụ kiện có tính phí.
+
+## Cấu trúc thư mục
+
+```
+fnb-shop/
+├── server/
+│   ├── index.js          # Khởi tạo Express, phục vụ API + file tĩnh + ảnh upload
+│   ├── config.js         # Cấu hình (cổng, đường dẫn DB, thư mục upload…) qua biến môi trường
+│   ├── db.js             # Schema SQLite, cài đặt mặc định, tra cứu giá vốn theo ngày
+│   ├── services.js       # Nghiệp vụ: menu, tính giá đơn ở server, ca, báo cáo
+│   ├── vietqr.js         # Sinh payload VietQR (EMVCo + CRC16)
+│   ├── banks.js          # Danh sách ngân hàng & mã BIN
+│   ├── seed.js           # Dữ liệu mẫu
+│   └── routes/
+│       ├── public.js     # API cho khách: menu, đặt hàng, thanh toán, theo dõi đơn
+│       └── admin.js      # API quản trị (cần đăng nhập)
+├── public/
+│   ├── index.html        # Trang khách (menu → giỏ → thanh toán)
+│   ├── admin.html        # Trang quản trị
+│   ├── css/ app.css, admin.css
+│   └── js/  common.js, customer.js, admin.js
+├── tests/api.test.js     # Kiểm thử tự động
+├── data/                 # (tự tạo) shop.db + uploads/ – KHÔNG commit, nhớ sao lưu
+├── .env.example · Dockerfile · CHECKLIST.md
+```
+
+## Cấu hình nâng cao (biến môi trường)
+
+Sao chép `.env.example` thành `.env` (được tự đọc khi `npm start`):
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `PORT` | `3000` | Cổng chạy |
+| `DB_FILE` | `data/shop.db` | File CSDL SQLite |
+| `UPLOAD_DIR` | `data/uploads` | Thư mục lưu ảnh upload |
+| `UPLOAD_URL_PREFIX` | `/uploads` | Đường dẫn công khai của ảnh |
+| `MAX_UPLOAD_BYTES` | `5242880` | Dung lượng ảnh tối đa |
+| `AUTH_SECRET` | tự sinh, lưu trong DB | Khóa ký phiên đăng nhập |
+| `SEED_ON_EMPTY` | `1` | `0` = không tự nạp dữ liệu mẫu |
+
+**Chuyển ảnh lên cloud sau này**: toàn bộ upload nằm trong `server/routes/admin.js` (`multer.diskStorage` + `fileToUrl`). Thay storage bằng S3/R2/Cloudinary và trả URL đầy đủ; DB chỉ lưu URL nên không cần đổi chỗ khác.
+
+## Triển khai (deploy)
+
+> Lưu ý: GitHub Pages chỉ chứa web tĩnh, **không chạy được** backend Node.js. Hãy dùng VPS hoặc dịch vụ hỗ trợ Node + ổ đĩa lưu trữ.
+
+- **VPS (Ubuntu)**: cài Node 22 → `npm ci --omit=dev` → chạy bằng `pm2 start npm --name fnb -- start` → đặt Nginx/Caddy làm reverse proxy có HTTPS.
+- **Docker**:
+  ```bash
+  docker build -t fnb-shop .
+  docker run -d -p 3000:3000 -v $(pwd)/data:/app/data --name fnb fnb-shop
+  ```
+- **Render / Railway / Fly.io**: chọn Node 22, lệnh `npm start`, gắn **persistent disk** vào thư mục `data/`.
+
+**Sao lưu**: copy thư mục `data/` (file `shop.db*` + `uploads/`).
+
+## Bảo mật đã có
+
+- Giá & tổng tiền **luôn tính lại ở server** (bỏ qua mọi giá gửi từ client); kiểm tra món còn bán, tùy chọn thuộc đúng món, nhóm bắt buộc, giới hạn số lựa chọn.
+- Mật khẩu băm `scrypt`, token ký HMAC có hạn, giới hạn số lần đăng nhập sai và số đơn/IP.
+- Upload chỉ nhận ảnh JPG/PNG/WEBP/GIF, giới hạn dung lượng; ảnh cũ bị xóa khi thay.
+- Trang xem đơn của khách che bớt số điện thoại.
