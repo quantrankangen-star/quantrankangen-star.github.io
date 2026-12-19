@@ -1,0 +1,12 @@
+# /etc/caddy/Caddyfile  – Caddy tự xin & tự gia hạn chứng chỉ HTTPS (Let's Encrypt)
+# Thay order.tenquan.vn bằng tên miền của bạn.
+order.tenquan.vn {
+	encode zstd gzip
+	request_body {
+		max_size 8MB
+	}
+	reverse_proxy 127.0.0.1:3000 {
+		# đẩy ngay sự kiện chuông "Tiểu nhị" (SSE), không giữ đệm
+		flush_interval -1
+	}
+}

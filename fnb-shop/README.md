@@ -170,7 +170,9 @@ Sao chép `.env.example` thành `.env` (được tự đọc khi `npm start`):
 
 > Lưu ý: GitHub Pages chỉ chứa web tĩnh, **không chạy được** backend Node.js. Hãy dùng VPS hoặc dịch vụ hỗ trợ Node + ổ đĩa lưu trữ.
 
-- **VPS (Ubuntu)**: cài Node 22 → `npm ci --omit=dev` → chạy bằng `pm2 start npm --name fnb -- start` → đặt Nginx/Caddy làm reverse proxy có HTTPS.
+👉 **Hướng dẫn chi tiết từng bước lên VPS có HTTPS (systemd + Caddy/Nginx, sao lưu, cập nhật): [DEPLOY.md](DEPLOY.md)**. File cấu hình mẫu ở thư mục [`deploy/`](deploy/).
+
+- **VPS (Ubuntu)**: cài Node 22 → `npm ci --omit=dev` → chạy bằng systemd (`deploy/fnb-shop.service`) → Caddy/Nginx làm reverse proxy có HTTPS.
 - **Docker**:
   ```bash
   docker build -t fnb-shop .

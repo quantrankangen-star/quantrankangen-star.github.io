@@ -1,0 +1,26 @@
+# /etc/systemd/system/fnb-shop.service
+# Chạy app như một dịch vụ: tự khởi động cùng máy, tự chạy lại khi lỗi.
+[Unit]
+Description=FnB Shop - ban hang online
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fnb
+Group=fnb
+WorkingDirectory=/opt/fnb-shop/fnb-shop
+ExecStart=/usr/bin/node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+
+# Bảo mật: chỉ được ghi vào thư mục data/
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/fnb-shop/fnb-shop/data
+
+[Install]
+WantedBy=multi-user.target
