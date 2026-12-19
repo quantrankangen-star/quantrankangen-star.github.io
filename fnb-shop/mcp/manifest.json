@@ -1,0 +1,151 @@
+{
+  "manifest_version": "0.3",
+  "name": "fnb-shop",
+  "display_name": "Quán của tôi – Đặt món F&B",
+  "version": "1.0.0",
+  "description": "Quản lý quán qua Claude: đơn hàng, doanh thu, menu còn/hết, giá vốn, ca làm việc.",
+  "long_description": "Kết nối Claude Desktop với phần mềm đặt món của quán (bản tự cài trên VPS hoặc máy tính). Hỏi bằng tiếng Việt: \"Hôm nay bán được bao nhiêu?\", \"Đơn nào đang chờ?\", \"Báo hết trân châu\", \"Giá vốn cà phê sữa tăng lên 9.000đ từ hôm nay\", \"Tạo đơn mang về 2 trà sữa size L cho chị Lan 0901234567\". Dùng tài khoản Chủ quán để có đủ chức năng; bật Chỉ xem nếu chỉ muốn tra cứu.",
+  "author": {
+    "name": "fnb-shop"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/quantrankangen-star/quantrankangen-star.github.io"
+  },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "FNB_URL": "${user_config.url}",
+        "FNB_USERNAME": "${user_config.username}",
+        "FNB_PASSWORD": "${user_config.password}",
+        "FNB_READ_ONLY": "${user_config.read_only}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "today_overview",
+      "description": "Tổng quan hôm nay: Xem nhanh tình hình quán HÔM NAY: doanh thu, giá vốn, lợi nhuận, số đơn theo trạng thái, ca đang mở, các đơn đang chờ xử lý và đơn khách báo đã chuyển khoản"
+    },
+    {
+      "name": "list_orders",
+      "description": "Danh sách đơn hàng: Liệt kê / tìm đơn hàng theo trạng thái, khoảng ngày hoặc từ khóa (mã đơn, tên khách, số điện thoại, số bàn)"
+    },
+    {
+      "name": "get_order",
+      "description": "Chi tiết đơn: Xem chi tiết 1 đơn: món, tùy chọn, ghi chú, khách, thanh toán, lịch sử trạng thái"
+    },
+    {
+      "name": "update_order",
+      "description": "Cập nhật đơn: Chuyển trạng thái đơn hoặc xác nhận đã nhận tiền"
+    },
+    {
+      "name": "get_menu",
+      "description": "Xem menu: Xem menu đầy đủ: danh mục, món, giá bán, giá vốn hôm nay, còn/hết hàng, đang hiện/ẩn, và các nhóm tùy chọn (size, topping, đường, đá...) kèm giá"
+    },
+    {
+      "name": "set_availability",
+      "description": "Báo còn / hết món: Đánh dấu món hoặc tùy chọn (vd topping \"Trân châu\") là HẾT HÀNG hoặc CÒN HÀNG"
+    },
+    {
+      "name": "update_product",
+      "description": "Sửa món: Sửa thông tin 1 món: tên, giá bán, mô tả, danh mục, hiện/ẩn khỏi menu, giá vốn (áp dụng từ hôm nay)"
+    },
+    {
+      "name": "create_product",
+      "description": "Thêm món mới: Thêm món mới vào menu (chưa có ảnh; ảnh thêm trong trang quản trị)"
+    },
+    {
+      "name": "create_order",
+      "description": "Tạo đơn tại quầy: Tạo đơn hộ khách (gọi điện / tại quầy)"
+    },
+    {
+      "name": "sales_report",
+      "description": "Báo cáo doanh thu: Báo cáo doanh thu, giá vốn, lợi nhuận gộp theo ngày / tháng / ca, kèm món bán chạy"
+    },
+    {
+      "name": "list_costs",
+      "description": "Xem giá vốn: Bảng giá vốn của từng món và tùy chọn tại 1 ngày (mặc định hôm nay), kèm giá bán và tỉ lệ vốn"
+    },
+    {
+      "name": "set_costs",
+      "description": "Cập nhật giá vốn: Nhập giá vốn mới cho 1 hoặc nhiều món / tùy chọn, áp dụng từ 1 ngày (period \"day\") hoặc từ đầu 1 tháng (period \"month\")"
+    },
+    {
+      "name": "list_shifts",
+      "description": "Xem ca làm việc: Ca đang mở và các ca gần đây kèm số đơn, doanh thu từng ca"
+    },
+    {
+      "name": "open_shift",
+      "description": "Mở ca: Mở ca làm việc mới (chỉ khi chưa có ca nào đang mở)"
+    },
+    {
+      "name": "close_shift",
+      "description": "Đóng ca: Đóng ca đang mở và trả về tổng kết ca (số đơn, doanh thu)"
+    },
+    {
+      "name": "get_store_info",
+      "description": "Thông tin cửa hàng: Xem tên quán, SĐT, địa chỉ, giờ mở cửa, trạng thái nhận đơn, hình thức nhận và tài khoản nhận tiền VietQR"
+    },
+    {
+      "name": "set_store_status",
+      "description": "Mở / tạm ngưng nhận đơn: Bật hoặc tạm ngưng nhận đơn online (vd hết nguyên liệu, quá tải), và/hoặc đổi dòng thông báo hiển thị trên menu khách"
+    }
+  ],
+  "keywords": [
+    "fnb",
+    "restaurant",
+    "cafe",
+    "orders",
+    "vietqr",
+    "vietnam"
+  ],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "user_config": {
+    "url": {
+      "type": "string",
+      "title": "Địa chỉ quán",
+      "description": "Ví dụ https://order.tenquan.vn hoặc http://localhost:3000 nếu chạy thử trên máy này",
+      "default": "http://localhost:3000",
+      "required": true
+    },
+    "username": {
+      "type": "string",
+      "title": "Tài khoản quản trị",
+      "description": "Nên dùng tài khoản Chủ quán (Tiểu nhị chỉ xem/sửa được đơn và ca)",
+      "default": "admin",
+      "required": true
+    },
+    "password": {
+      "type": "string",
+      "title": "Mật khẩu",
+      "description": "Mật khẩu tài khoản trên",
+      "sensitive": true,
+      "required": true
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Chỉ xem",
+      "description": "Bật để Claude chỉ tra cứu, không thay đổi đơn, menu, giá vốn",
+      "default": false,
+      "required": false
+    }
+  }
+}

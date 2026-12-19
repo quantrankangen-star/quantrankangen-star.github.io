@@ -62,6 +62,13 @@ if (require.main === module) {
     console.log(`\n🍜  F&B Shop đang chạy:`);
     console.log(`   • Menu khách:   http://localhost:${config.PORT}/`);
     console.log(`   • Quản trị:     http://localhost:${config.PORT}/admin`);
+    if (config.HOST === '0.0.0.0' || config.HOST === '::') {
+      const lan = Object.values(require('os').networkInterfaces())
+        .flat()
+        .filter((i) => i && i.family === 'IPv4' && !i.internal)
+        .map((i) => i.address);
+      for (const ip of lan) console.log(`   • Cùng mạng Wi-Fi: http://${ip}:${config.PORT}/`);
+    }
     console.log(`   • CSDL:         ${config.DB_FILE}`);
     console.log(`   • Ảnh upload:   ${config.UPLOAD_DIR}\n`);
   });

@@ -1,0 +1,46 @@
+F&B SHOP – BẢN CHẠY THỬ TRÊN MÁY TÍNH
+=====================================
+
+Gói này đã có sẵn Node.js, KHÔNG cần cài thêm gì. Dữ liệu lưu trong thư mục app/data.
+
+1) CHẠY TRÊN MÁY TÍNH
+   • Windows: bấm đúp  1-Chay-thu.bat
+       Nếu Windows hiện "Windows protected your PC": bấm "More info" → "Run anyway".
+       Nếu tường lửa hỏi: chọn "Allow" (để điện thoại cùng Wi-Fi mở được).
+   • macOS:   chuột phải  1-Chay-thu.command  → Open → Open
+       (lần đầu macOS chặn file tải từ mạng; làm như trên một lần là được).
+   • Linux:   ./1-chay-thu.sh
+
+   Trình duyệt tự mở trang Quản trị:  http://localhost:3000/admin
+   Tài khoản thử:  admin / admin123        Tiểu nhị:  tieunhi / tieunhi123
+   Menu khách:     http://localhost:3000/
+   Đã có sẵn món, đơn và báo cáo mẫu để xem thử. Giữ cửa sổ đen mở; đóng nó là tắt phần mềm.
+
+2) THỬ TRÊN ĐIỆN THOẠI
+   Cách A – Cùng mạng Wi-Fi (nhanh, chỉ để xem/đặt món):
+       Cửa sổ "Chạy thử" in ra dòng "Cùng mạng Wi-Fi: http://192.168.x.x:3000/".
+       Mở địa chỉ đó trên điện thoại. (Không cài app / không nhận thông báo đẩy vì chưa có HTTPS.)
+
+   Cách B – Cài APP lên điện thoại + nhận chuông "Tiểu nhị" (khuyên dùng):
+       Giữ cửa sổ "Chạy thử" đang mở, rồi bấm đúp  2-Mo-cho-dien-thoai  (.bat / .command / .sh).
+       Lần đầu sẽ tải công cụ cloudflared (~30MB). Sau 10–20 giây màn hình hiện link
+       https://....trycloudflare.com và MÃ QR.
+       → Quét QR bằng camera điện thoại để mở trang Quản trị, rồi:
+         • Android (Chrome): menu ⋮ → "Cài đặt ứng dụng" (hoặc "Thêm vào màn hình chính")
+         • iPhone (Safari):  nút Chia sẻ → "Thêm vào MH chính" (cần iOS 16.4+)
+       → Mở app từ màn hình chính → đăng nhập → "Chuông báo đơn" → "Bật thông báo trên máy này" → "Gửi thử".
+       → Dùng một điện thoại khác mở link menu (bỏ /admin) để đặt thử: máy quản trị sẽ đổ chuông.
+       Link đổi mỗi lần chạy lại, chỉ dùng thử nghiệm. Bán thật: deploy lên VPS theo DEPLOY.md.
+
+3) KẾT NỐI CLAUDE DESKTOP (quản lý quán bằng cách trò chuyện)
+   • Bấm đúp file  fnb-shop.mcpb  (hoặc Claude Desktop → Settings → Extensions → kéo file vào) → Install.
+   • Nhập: Địa chỉ quán = http://localhost:3000 (hoặc https://tenmien-cua-ban), tài khoản admin, mật khẩu.
+   • Hỏi Claude: "Hôm nay bán được bao nhiêu?", "Đơn nào đang chờ?", "Báo hết trân châu",
+     "Tháng này món nào lãi nhiều nhất?", "Giá vốn cà phê sữa đá từ hôm nay là 9.000đ".
+   • Đổi cấu hình / tắt / gỡ: Claude Desktop → Settings → Extensions → "Quán của tôi – Đặt món F&B".
+     Có bản mới: cài đè file .mcpb mới.
+
+4) LỖI THƯỜNG GẶP
+   • "Cổng 3000 đang được dùng" (EADDRINUSE): đã có một cửa sổ Chạy thử khác đang mở; đóng bớt.
+   • Muốn xóa sạch dữ liệu mẫu: tắt phần mềm, xóa thư mục app/data, chạy lại
+     (muốn bắt đầu trống không có món mẫu: tạo file app/.env có dòng SEED_ON_EMPTY=0).

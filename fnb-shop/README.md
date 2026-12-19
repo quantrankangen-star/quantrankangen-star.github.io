@@ -99,6 +99,27 @@ Khi khách bấm **Xác nhận đặt hàng** (và khi khách bấm "Tôi đã c
 
 Hệ thống luôn giữ ít nhất 1 tài khoản Chủ quán; khóa tài khoản / đổi quyền / đổi mật khẩu sẽ đăng xuất phiên cũ ngay.
 
+## 💻 Bản chạy thử trên máy tính & điện thoại
+
+Không cần cài Node, bấm đúp là chạy. Mỗi gói đã kèm Node.js, dữ liệu mẫu, công cụ mở link HTTPS cho điện thoại và tiện ích Claude Desktop:
+
+| Máy | File |
+|---|---|
+| Windows 10/11 | `FnB-Shop-win-x64.zip` → giải nén → `1-Chay-thu.bat` |
+| Mac chip M1/M2/M3/M4 | `FnB-Shop-mac-arm64.zip` → chuột phải `1-Chay-thu.command` → Open |
+| Mac chip Intel | `FnB-Shop-mac-x64.zip` |
+| Linux | `FnB-Shop-linux-x64.zip` → `./1-chay-thu.sh` |
+
+**Điện thoại**: chạy tiếp `2-Mo-cho-dien-thoai` → quét mã QR hiện trên màn hình → **Cài đặt ứng dụng / Thêm vào màn hình chính**. Đây là ứng dụng PWA, cài được cả Android lẫn iPhone và nhận được chuông "Tiểu nhị".
+Hướng dẫn đầy đủ ở [`portable/HUONG-DAN.txt`](portable/HUONG-DAN.txt).
+
+Tự đóng gói lại: `npm run build:portable` (kết quả nằm trong `dist/`).
+
+## 🤖 Kết nối Claude Desktop
+
+Cài file `fnb-shop.mcpb` vào **Claude Desktop → Settings → Extensions**, rồi hỏi bằng tiếng Việt: *"Hôm nay bán được bao nhiêu?"*, *"Báo hết trân châu"*, *"Giá vốn cà phê sữa từ hôm nay là 9.000đ"*...
+Xem chi tiết: [CLAUDE-DESKTOP.md](CLAUDE-DESKTOP.md). Mã nguồn tiện ích nằm trong thư mục `mcp/`.
+
 ## Hướng dẫn nhanh cho chủ quán
 
 | Việc | Ở đâu |
@@ -144,7 +165,11 @@ fnb-shop/
 │   ├── css/ app.css, admin.css
 │   ├── js/  common.js, customer.js, admin.js, ringer.js (chuông)
 │   ├── sw.js, manifest.webmanifest, icons/   # app PWA + thông báo đẩy
-├── tests/                # api.test.js, notify.test.js (npm test), e2e-ui.js (Playwright)
+├── mcp/                  # Tiện ích Claude Desktop: server/index.js (MCP, không cần thư viện), manifest.json
+├── scripts/              # build-portable.sh (đóng gói bản chạy thử), tunnel.js (link HTTPS cho điện thoại)
+├── portable/             # File khởi động & hướng dẫn kèm bản chạy thử Windows / macOS / Linux
+├── deploy/               # Mẫu systemd, Caddy, Nginx, script sao lưu (xem DEPLOY.md)
+├── tests/                # api, notify, mcp (npm test), e2e-ui.js (Playwright)
 ├── data/                 # (tự tạo) shop.db + uploads/ – KHÔNG commit, nhớ sao lưu
 ├── .env.example · Dockerfile · CHECKLIST.md
 ```
