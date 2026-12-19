@@ -94,6 +94,13 @@ function seed({ reset = false } = {}) {
     `INSERT OR REPLACE INTO cost_history (item_type, item_id, cost, effective_from, period, note) VALUES (?,?,?,?,?,?)`
   );
 
+  // Tài khoản nhân viên mẫu (quyền Tiểu nhị)
+  if (!db.prepare("SELECT 1 FROM admins WHERE username = 'tieunhi'").get()) {
+    db.prepare("INSERT INTO admins (username, password_hash, role, display_name) VALUES ('tieunhi', ?, 'staff', 'Tiểu nhị 1')").run(
+      require('./util').hashPassword('tieunhi123')
+    );
+  }
+
   transaction(() => {
     if (reset) clearData();
     MENU.forEach(([cat, items], ci) => {

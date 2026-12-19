@@ -34,8 +34,13 @@
     ['costs', '💰', 'Giá vốn'],
     ['reports', '📊', 'Báo cáo'],
     ['qr', '🔳', 'QR & Link menu'],
+    ['notify', '🔔', 'Chuông báo đơn'],
+    ['users', '👥', 'Nhân viên'],
     ['settings', '⚙️', 'Cài đặt'],
   ];
+  // Quyền "Tiểu nhị": chỉ đơn hàng, ca làm việc và chuông báo của mình
+  const STAFF_VIEWS = ['orders', 'shifts', 'notify'];
+  const navItems = () => NAV.filter((n) => S.me?.role === 'owner' || STAFF_VIEWS.includes(n[0]));
 
   const S = {
     token: localStorage.getItem('fnb_admin_token') || '',
@@ -45,6 +50,8 @@
     timers: [],
     lastOrderId: Number(localStorage.getItem('fnb_last_order_id') || 0),
     awaiting: 0,
+    rung: new Set(),
+    me: null,
   };
 
   async function api(path, opts = {}) {
@@ -71,6 +78,8 @@
     localStorage.removeItem('fnb_admin_token');
     S.timers.forEach(clearInterval);
     S.timers = [];
+    S.es?.close();
+    S.sseOk = false;
     if (clear) location.hash = '';
     renderLogin();
   }
@@ -93,6 +102,7 @@
       btn.disabled = true;
       try {
         const r = await C.api('/api/admin/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } });
+        Ringer.unlock();
         S.token = r.token;
         S.username = r.username;
         localStorage.setItem('fnb_admin_token', r.token);
@@ -108,48 +118,112 @@
   // ================= Khung trang =================
   async function start() {
     try {
-      await api('/me');
-      const st = await api('/settings');
-      S.store = st.store;
+      await loadMe();
     } catch {
       return renderLogin();
     }
-    if (!S.started) window.addEventListener('hashchange', () => S.token && route());
+    if (!S.started) {
+      window.addEventListener('hashchange', () => S.token && route());
+      navigator.serviceWorker?.addEventListener('message', (e) => {
+        if (e.data?.type === 'open-orders') location.hash = '#/orders';
+        // Đơn đến qua Web Push khi kết nối trực tiếp đang mất → vẫn đổ chuông
+        if (e.data?.type === 'push-order' && !S.sseOk) Ringer.ring({ id: `push-${e.data.data.code}`, code: e.data.data.code, title: e.data.data.title, short: e.data.data.body, created_at: new Date().toISOString() });
+      });
+      Ringer.onAck = (go) => { if (go) { if (location.hash !== '#/orders') location.hash = '#/orders'; else S.refreshOrders?.(true); } };
+      Ringer.onChange = drawSoundBanner;
+    }
     S.started = true;
-    // Theo dõi đơn mới ở mọi trang
+    connectEvents();
+    registerSW();
+    // Dự phòng: kiểm tra đơn mới định kỳ (nếu kết nối trực tiếp bị chặn)
     pollNewOrders();
-    S.timers.push(setInterval(pollNewOrders, 12000));
+    S.timers.push(setInterval(pollNewOrders, 10000));
     route();
   }
 
+  async function loadMe() {
+    S.me = await api('/me');
+    S.store = S.me.store;
+    S.username = S.me.username;
+    Ringer.configure(S.me.ring);
+  }
+
+  // ---------- Kết nối thời gian thực (SSE): đơn mới → đổ chuông ngay ----------
+  function connectEvents() {
+    S.es?.close();
+    if (!window.EventSource) return;
+    const es = new EventSource(`/api/admin/events?token=${encodeURIComponent(S.token)}`);
+    S.es = es;
+    es.onopen = () => { S.sseOk = true; drawLive(); };
+    es.onerror = () => {
+      S.sseOk = false;
+      drawLive();
+      if (!S.token) es.close();
+    };
+    es.addEventListener('order', (e) => {
+      const o = JSON.parse(e.data);
+      if (o.id) S.rung.add(o.id);
+      Ringer.ring(o);
+      toast(o.title, 'success');
+      if (S.view === 'orders') S.refreshOrders?.(true);
+      pollNewOrders();
+    });
+  }
+  function drawLive() {
+    document.querySelectorAll('[data-live]').forEach((el) => {
+      el.classList.toggle('on', !!S.sseOk);
+      el.title = S.sseOk ? 'Đang kết nối trực tiếp – chuông báo tức thì' : 'Mất kết nối trực tiếp – đang kiểm tra 10 giây/lần';
+    });
+  }
+  function drawSoundBanner() {
+    const el = document.getElementById('sound-banner');
+    if (el) el.classList.toggle('hidden', Ringer.unlocked);
+  }
+
+  async function registerSW() {
+    if (!('serviceWorker' in navigator)) return null;
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/admin' });
+      const sub = await reg.pushManager?.getSubscription();
+      Ringer.pushActive = !!sub;
+      if (sub) api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } }).catch(() => {});
+      return reg;
+    } catch {
+      return null;
+    }
+  }
+
   function layout() {
-    const nav = NAV.map(([k, i, l]) => `<a href="#/${k}" data-nav="${k}" class="${S.view === k ? 'active' : ''}"><span>${i}</span>${l}${k === 'orders' ? '<span class="dot-count hidden" data-badge></span>' : ''}</a>`).join('');
+    const nav = navItems().map(([k, i, l]) => `<a href="#/${k}" data-nav="${k}" class="${S.view === k ? 'active' : ''}"><span>${i}</span>${l}${k === 'orders' ? '<span class="dot-count hidden" data-badge></span>' : ''}</a>`).join('');
     $root.innerHTML = `<div class="layout">
       <aside class="sidebar">
         <div class="brand">${S.store.logo ? `<img src="${esc(S.store.logo)}" alt="">` : '<span class="lf">🏪</span>'}<span>${esc(S.store.name)}</span></div>
         <nav class="nav">${nav}</nav>
-        <div class="foot">👤 ${esc(S.username)}<br><a href="/" target="_blank" rel="noopener">Mở menu khách ↗</a> · <a href="#" id="logout">Đăng xuất</a></div>
+        <div class="foot"><span class="live-dot" data-live></span> 👤 ${esc(S.me.display_name || S.username)} · <b>${S.me.role === 'owner' ? 'Chủ quán' : 'Tiểu nhị'}</b><br><a href="/" target="_blank" rel="noopener">Mở menu khách ↗</a> · <a href="#" id="logout">Đăng xuất</a></div>
       </aside>
       <div class="main">
         <nav class="mobile-nav">${nav}<a href="#" id="logout-m">🚪 Thoát</a></nav>
+        <div class="sound-banner ${Ringer.unlocked ? 'hidden' : ''}" id="sound-banner" role="button">🔕 Chuông báo đơn đang tắt trên máy này (trình duyệt yêu cầu chạm 1 lần).<button class="btn btn-sm btn-primary">🔔 Bật chuông</button></div>
         <header class="topbar"><h1 id="page-title"></h1><div class="grow"></div><div id="page-actions" class="row wrap"></div></header>
         <section class="content" id="view"></section>
       </div>
     </div>`;
+    $root.querySelector('#sound-banner').addEventListener('click', () => { Ringer.unlock(); toast('Đã bật chuông báo đơn trên máy này', 'success'); });
+    drawLive();
     $root.querySelectorAll('#logout, #logout-m').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); logout(); }));
     updateBadge();
   }
 
   function route() {
     const v = location.hash.replace(/^#\/?/, '').split('?')[0] || 'orders';
-    S.view = NAV.some((n) => n[0] === v) ? v : 'orders';
+    S.view = navItems().some((n) => n[0] === v) ? v : 'orders';
     S.viewTimers?.forEach(clearInterval);
     S.viewTimers = [];
     closeModal();
     layout();
     const title = NAV.find((n) => n[0] === S.view)[2];
     document.getElementById('page-title').textContent = title;
-    const views = { orders: viewOrders, shifts: viewShifts, menu: viewMenu, modifiers: viewModifiers, costs: viewCosts, reports: viewReports, qr: viewQR, settings: viewSettings };
+    const views = { orders: viewOrders, shifts: viewShifts, menu: viewMenu, modifiers: viewModifiers, costs: viewCosts, reports: viewReports, qr: viewQR, notify: viewNotify, users: viewUsers, settings: viewSettings };
     const $v = document.getElementById('view');
     $v.innerHTML = '<div class="spinner"></div>';
     safe(views[S.view])($v);
@@ -164,36 +238,16 @@
     document.title = `${S.awaiting ? `(${S.awaiting}) ` : ''}Quản trị – ${S.store?.name || ''}`;
   }
 
-  // Âm báo đơn mới
-  let audioCtx;
-  function beep() {
-    try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      [0, 0.18, 0.36].forEach((t, i) => {
-        const o = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        o.frequency.value = [880, 1175, 1568][i];
-        g.gain.setValueAtTime(0.18, audioCtx.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + t + 0.16);
-        o.connect(g).connect(audioCtx.destination);
-        o.start(audioCtx.currentTime + t);
-        o.stop(audioCtx.currentTime + t + 0.17);
-      });
-    } catch {
-      /* trình duyệt chặn âm thanh */
-    }
-  }
-  document.addEventListener('click', () => { if (audioCtx?.state === 'suspended') audioCtx.resume(); }, { once: false });
-
   async function pollNewOrders() {
     try {
       const r = await api('/orders?status=active&limit=1');
       const prevAwait = S.awaiting;
       S.awaiting = (r.today_counts.new || 0) + r.awaiting_payment_confirm;
       if (r.latest_id > S.lastOrderId) {
-        if (S.lastOrderId) {
-          beep();
-          toast('🔔 Có đơn hàng mới!', 'success');
+        if (S.lastOrderId && !S.rung.has(r.latest_id)) {
+          // Không nhận được qua kết nối trực tiếp → vẫn đổ chuông
+          S.rung.add(r.latest_id);
+          Ringer.ring({ id: r.latest_id, event: 'new_order', title: 'Tiểu nhị ơi! Có đơn hàng mới', short: 'Mở danh sách đơn để xem', created_at: new Date().toISOString() });
           if (S.view === 'orders') S.refreshOrders?.(true);
         }
         S.lastOrderId = r.latest_id;
@@ -559,6 +613,10 @@
     $v.querySelectorAll('[data-shift-report]').forEach((a) => a.addEventListener('click', () => {
       sessionStorage.setItem('fnb_report_preset', JSON.stringify({ mode: 'shift', from: a.dataset.date, to: a.dataset.date, shift_id: a.dataset.shiftReport, label: `${a.dataset.name} ${a.dataset.date}` }));
     }));
+    if (S.me.role !== 'owner') {
+      $v.querySelector('#tpl-form')?.remove();
+      $v.querySelectorAll('[data-shift-report]').forEach((a) => a.remove());
+    }
   }
   const tplRow = (t) => `<div class="row"><input class="input grow" name="tn" placeholder="Tên ca" value="${esc(t.name)}"><input class="input" type="time" name="ts" value="${esc(t.start)}" style="width:130px" aria-label="Bắt đầu"><span>→</span><input class="input" type="time" name="te" value="${esc(t.end)}" style="width:130px" aria-label="Kết thúc"><button type="button" class="icon-btn" data-rm-tpl aria-label="Xóa">🗑</button></div>`;
 
@@ -1348,7 +1406,8 @@
         accepting_orders: fs.accepting_orders.checked, public_base_url: fs.public_base_url.value,
         fulfillment: { dine_in: fs.f_dine_in.checked, takeaway: fs.f_takeaway.checked, delivery: fs.f_delivery.checked },
       };
-      S.store = await api('/settings/store', { method: 'PUT', body });
+      await api('/settings/store', { method: 'PUT', body });
+      await loadMe();
       toast('Đã lưu thông tin cửa hàng', 'success');
       route();
     }));
@@ -1382,6 +1441,363 @@
       S.username = fw.new_username.value;
       toast(r.message, 'success');
       setTimeout(() => logout(), 1200);
+    }));
+  }
+
+  // ======================================================
+  // CHUÔNG BÁO ĐƠN "TIỂU NHỊ"
+  // ======================================================
+  function urlB64ToUint8(b64) {
+    const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+  }
+  async function enablePush() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      const ios = /iPhone|iPad/.test(navigator.userAgent);
+      throw new Error(ios ? 'Trên iPhone/iPad: bấm Chia sẻ → "Thêm vào MH chính", mở app từ màn hình chính rồi bật lại (iOS 16.4+).' : 'Trình duyệt này không hỗ trợ thông báo đẩy. Hãy dùng Chrome / Edge / Firefox / Safari mới.');
+    }
+    if (!window.isSecureContext) throw new Error('Thông báo đẩy cần HTTPS (hoặc localhost). Hãy truy cập bằng tên miền có https.');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('Bạn chưa cho phép thông báo. Vào cài đặt trình duyệt để cho phép trang này gửi thông báo.');
+    const reg = (await registerSW()) || (await navigator.serviceWorker.ready);
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(S.me.vapid_public_key) });
+    await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+    Ringer.pushActive = true;
+  }
+  async function disablePush() {
+    const reg = await navigator.serviceWorker?.getRegistration('/admin');
+    const sub = await reg?.pushManager.getSubscription();
+    if (sub) {
+      await api('/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } });
+      await sub.unsubscribe();
+    }
+    Ringer.pushActive = false;
+  }
+
+  async function viewNotify($v) {
+    await loadMe();
+    const me = S.me;
+    const owner = me.role === 'owner';
+    const n = owner ? await api('/settings/notify') : null;
+    const reg = await navigator.serviceWorker?.getRegistration('/admin').catch(() => null);
+    const pushOn = !!(await reg?.pushManager?.getSubscription().catch(() => null));
+    setActions('<button class="btn btn-sm btn-primary" id="ring-test">🔔 Thử chuông trên máy này</button>');
+    const secretPh = (k) => (n.secrets_set[k] ? '•••••• (đã lưu – để trống nếu không đổi)' : '');
+    const chNote = (k) => (me.channels[k] ? '' : ' <span class="badge">chủ quán chưa bật kênh</span>');
+
+    $v.innerHTML = `
+      <div class="status-banner info" style="margin-bottom:16px"><span style="font-size:1.4rem">🔔</span><span>Khi khách bấm <b>Xác nhận đặt hàng</b>, phần mềm đổ chuông <b>"Tiểu nhị... tiểu nhị... tiểu nhị"</b> cho chủ quán và tất cả nhân viên đang hoạt động, qua các kênh mỗi người bật dưới đây.</span></div>
+      <div class="grid grid-2" style="align-items:start">
+        <form class="card stack" id="f-me">
+          <h2 style="font-size:1.1rem">👤 Kênh nhận chuông của tôi</h2>
+          <div class="grid grid-2">
+            <label class="field"><span>Tên hiển thị</span><input class="input" name="display_name" value="${esc(me.display_name)}" placeholder="Ví dụ: Tiểu nhị Lan"></label>
+            <label class="field"><span>Số điện thoại (nhận cuộc gọi)</span><input class="input" name="phone" inputmode="tel" value="${esc(me.phone)}" placeholder="09xx xxx xxx"></label>
+          </div>
+          <div class="channel-card stack">
+            <div class="row between wrap"><h3>📱 App trên máy (chuông + thông báo đẩy)</h3>${sw('notify_app', me.notify_app, 'Nhận')}</div>
+            <div class="small">Thiết bị này: ${pushOn ? '<span class="badge ok">Đã bật thông báo đẩy</span>' : '<span class="badge warn">Chưa bật thông báo đẩy</span>'} · Đã đăng ký ${me.push_devices} thiết bị
+              · Giọng đọc tiếng Việt: ${Ringer.hasVietnameseVoice ? '<span class="badge ok">có</span>' : '<span class="badge">không có – dùng âm chuông</span>'}</div>
+            <div class="row wrap">
+              ${pushOn ? '<button type="button" class="btn btn-sm" id="push-off">Tắt thông báo trên máy này</button>' : '<button type="button" class="btn btn-sm btn-primary" id="push-on">📲 Bật thông báo trên máy này</button>'}
+              <button type="button" class="btn btn-sm" data-test="app">Gửi thử</button>
+            </div>
+            <div class="guide">Để điện thoại reo cả khi đã khóa màn hình / đóng trình duyệt:
+              <ol><li>Mở trang quản trị bằng <b>Chrome</b> (Android) hoặc <b>Safari</b> (iPhone) qua địa chỉ <b>https</b>.</li>
+              <li>Chọn <b>Thêm vào màn hình chính</b> / <b>Cài đặt ứng dụng</b> → app "Tiểu nhị".</li>
+              <li>Mở app, vào mục này, bấm <b>Bật thông báo trên máy này</b> và cho phép.</li></ol>
+              Khi app đang mở: màn hình đỏ + đọc "Tiểu nhị..." lặp lại đến khi bấm <b>Đã nhận</b>.</div>
+          </div>
+          <div class="channel-card stack">
+            <div class="row between wrap"><h3>💬 Zalo${chNote('zalo')}</h3>${sw('notify_zalo', me.notify_zalo, 'Nhận')}</div>
+            <label class="field"><span>Zalo user ID (theo OA của quán)</span><input class="input" name="zalo_user_id" value="${esc(me.zalo_user_id)}" placeholder="Ví dụ: 2512523625412515"></label>
+            <div class="row"><button type="button" class="btn btn-sm" data-test="zalo">Gửi thử</button></div>
+          </div>
+          <div class="channel-card stack">
+            <div class="row between wrap"><h3>✈️ Telegram${chNote('telegram')}</h3>${sw('notify_telegram', me.notify_telegram, 'Nhận')}</div>
+            <label class="field"><span>Telegram chat ID</span><input class="input" name="telegram_chat_id" value="${esc(me.telegram_chat_id)}" placeholder="Ví dụ: 123456789"></label>
+            <div class="row"><button type="button" class="btn btn-sm" data-test="telegram">Gửi thử</button></div>
+          </div>
+          <div class="channel-card stack">
+            <div class="row between wrap"><h3>📞 Gọi điện đọc "Tiểu nhị..."${chNote('call')}</h3>${sw('notify_call', me.notify_call, 'Nhận')}</div>
+            <div class="small muted">Gọi tới số điện thoại ở trên. Có phí theo nhà cung cấp tổng đài.</div>
+            <div class="row"><button type="button" class="btn btn-sm" data-test="call">Gọi thử</button></div>
+          </div>
+          <button class="btn btn-primary btn-lg">💾 Lưu kênh nhận chuông của tôi</button>
+        </form>
+        ${owner ? ownerNotifyHtml(n, secretPh) : '<div class="card small muted">Chủ quán cấu hình âm chuông và các kênh Zalo / Telegram / gọi điện.</div>'}
+      </div>
+      ${owner ? '<div class="section-title" style="margin-top:20px"><h2>Nhật ký gửi thông báo</h2><button class="btn btn-sm" id="logs-refresh">🔄</button></div><div id="logs"></div>' : ''}`;
+
+    document.getElementById('ring-test').onclick = () => {
+      Ringer.unlock();
+      Ringer.ring({ id: `test-${Date.now()}`, event: 'test', title: 'Thử chuông: Đơn #DHTEST01', short: 'Bàn 5 · 2 món · 99.000đ', total: 99000, created_at: new Date().toISOString() });
+    };
+    const fm = $v.querySelector('#f-me');
+    const saveMe = async () => {
+      const g = (k) => fm[k].value;
+      const c = (k) => fm[k].checked;
+      await api('/me/notify', { method: 'PUT', body: { display_name: g('display_name'), phone: g('phone'), zalo_user_id: g('zalo_user_id'), telegram_chat_id: g('telegram_chat_id'), notify_app: c('notify_app'), notify_zalo: c('notify_zalo'), notify_telegram: c('notify_telegram'), notify_call: c('notify_call') } });
+    };
+    fm.addEventListener('submit', safe(async (e) => {
+      e.preventDefault();
+      await saveMe();
+      toast('Đã lưu kênh nhận chuông', 'success');
+      route();
+    }));
+    $v.querySelector('#push-on')?.addEventListener('click', safe(async () => {
+      await enablePush();
+      toast('Đã bật thông báo đẩy trên máy này', 'success');
+      route();
+    }));
+    $v.querySelector('#push-off')?.addEventListener('click', safe(async () => {
+      await disablePush();
+      toast('Đã tắt thông báo đẩy trên máy này', 'success');
+      route();
+    }));
+    $v.addEventListener('click', safe(async (e) => {
+      const b = e.target.closest('[data-test]');
+      if (!b) return;
+      b.disabled = true;
+      try {
+        if (b.closest('#f-me')) await saveMe();
+        else if (owner) await saveOwner(true);
+        const r = await api('/notify/test', { method: 'POST', body: { channel: b.dataset.test } });
+        toast(`✅ ${r.detail}`, 'success');
+      } finally {
+        b.disabled = false;
+        if (owner) loadLogs();
+      }
+    }));
+    if (!owner) return;
+
+    const fo = $v.querySelector('#f-owner');
+    const audioBox = fo.querySelector('[data-audio]');
+    const setAudio = (url) => {
+      fo.ring_audio.value = url;
+      audioBox.innerHTML = url ? `<audio controls src="${esc(url)}" style="width:100%"></audio><button type="button" class="btn btn-sm btn-danger" data-audio-rm>Xóa file, dùng giọng đọc tự động</button>` : '<span class="small muted">Đang dùng giọng đọc tự động (Web Speech tiếng Việt).</span>';
+    };
+    setAudio(n.ring_audio);
+    audioBox.addEventListener('click', (e) => e.target.closest('[data-audio-rm]') && setAudio(''));
+    const uploadAudio = async (file) => {
+      const fd = new FormData();
+      const type = (file.type || 'audio/mpeg').split(';')[0];
+      fd.append('audio', new File([file], file.name || `tieu-nhi.${type.includes('mp4') ? 'm4a' : type.split('/')[1]}`, { type }));
+      const r = await api('/uploads/audio', { method: 'POST', form: fd });
+      setAudio(r.url);
+      toast('Đã tải âm thanh lên. Nhớ bấm Lưu.', 'success');
+    };
+    fo.querySelector('[name=audio_file]').addEventListener('change', safe(async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (f) await uploadAudio(f);
+    }));
+    // Ghi âm trực tiếp giọng "Tiểu nhị... tiểu nhị... tiểu nhị"
+    let rec = null;
+    fo.querySelector('#rec').addEventListener('click', safe(async (e) => {
+      const b = e.currentTarget;
+      if (rec) {
+        rec.stop();
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Trình duyệt không hỗ trợ ghi âm, hãy tải file lên.');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks = [];
+      rec = new MediaRecorder(stream);
+      rec.ondataavailable = (ev) => chunks.push(ev.data);
+      rec.onstop = safe(async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const mime = rec.mimeType || 'audio/webm';
+        rec = null;
+        b.textContent = '🎙️ Ghi âm giọng của quán';
+        await uploadAudio(new Blob(chunks, { type: mime }));
+      });
+      rec.start();
+      b.textContent = '⏹️ Dừng ghi âm';
+      setTimeout(() => rec?.state === 'recording' && rec.stop(), 10000);
+    }));
+    fo.querySelector('#preview').addEventListener('click', () => {
+      Ringer.unlock();
+      Ringer.configure({ text: fo.ring_text.value, audio: fo.ring_audio.value });
+      Ringer.preview();
+    });
+    fo.call_provider.addEventListener('change', () => {
+      fo.querySelectorAll('[data-provider]').forEach((el) => el.classList.toggle('hidden', el.dataset.provider !== fo.call_provider.value));
+    });
+    async function saveOwner(silent = false) {
+      const g = (k) => fo[k].value;
+      const c = (k) => fo[k].checked;
+      await api('/settings/notify', {
+        method: 'PUT',
+        body: {
+          ring_text: g('ring_text'), ring_audio: g('ring_audio'), ring_repeat_seconds: g('ring_repeat_seconds'),
+          on_new_order: c('on_new_order'), on_payment_reported: c('on_payment_reported'),
+          telegram: { enabled: c('tg_enabled'), bot_token: g('tg_bot_token') },
+          zalo: { enabled: c('zl_enabled'), app_id: g('zl_app_id'), secret_key: g('zl_secret_key'), access_token: g('zl_access_token'), refresh_token: g('zl_refresh_token') },
+          call: {
+            enabled: c('call_enabled'), provider: g('call_provider'), delay_minutes: g('call_delay'),
+            stringee: { api_key_sid: g('st_sid'), api_key_secret: g('st_secret'), from_number: g('st_from') },
+            twilio: { account_sid: g('tw_sid'), auth_token: g('tw_token'), from_number: g('tw_from') },
+          },
+          webhook: { enabled: c('wh_enabled'), url: g('wh_url') },
+        },
+      });
+      await loadMe();
+      if (!silent) toast('Đã lưu cấu hình chuông báo', 'success');
+    }
+    fo.addEventListener('submit', safe(async (e) => {
+      e.preventDefault();
+      await saveOwner();
+      route();
+    }));
+    async function loadLogs() {
+      const logs = await api('/notify/logs?limit=80');
+      const CH = { screen: '🖥️ Màn hình', app: '📱 App', zalo: '💬 Zalo', telegram: '✈️ Telegram', call: '📞 Gọi điện', webhook: '🔗 Webhook' };
+      $v.querySelector('#logs').innerHTML = `<div class="table-wrap" style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th>Thời gian</th><th>Đơn</th><th>Sự kiện</th><th>Kênh</th><th>Người nhận</th><th>Kết quả</th></tr></thead><tbody>
+        ${logs.map((l) => `<tr><td class="small">${fmtDateTime(l.created_at)}</td><td>${esc(l.order_code)}</td><td class="small">${{ new_order: 'Đơn mới', payment_reported: 'Khách báo CK', test: 'Gửi thử' }[l.event] || esc(l.event)}</td>
+          <td>${CH[l.channel] || esc(l.channel)}</td><td class="small">${esc(l.recipient)}</td><td class="small">${l.ok ? '<span class="badge ok">OK</span>' : '<span class="badge danger">Lỗi</span>'} ${esc(l.detail)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Chưa có thông báo nào</td></tr>'}
+      </tbody></table></div>`;
+    }
+    $v.querySelector('#logs-refresh').onclick = safe(loadLogs);
+    await loadLogs();
+  }
+
+  function ownerNotifyHtml(n, ph) {
+    const c = n.call;
+    return `<form class="card stack" id="f-owner">
+      <h2 style="font-size:1.1rem">⚙️ Cấu hình chuông & kênh (chủ quán)</h2>
+      <label class="field"><span>Câu đọc khi có đơn</span><input class="input" name="ring_text" value="${esc(n.ring_text)}" maxlength="120"></label>
+      <div class="field"><span>Âm thanh chuông</span>
+        <input type="hidden" name="ring_audio" value="${esc(n.ring_audio)}">
+        <div data-audio class="stack" style="margin-bottom:8px"></div>
+        <div class="row wrap">
+          <button type="button" class="btn btn-sm" id="rec">🎙️ Ghi âm giọng của quán</button>
+          <label class="btn btn-sm">📁 Tải file MP3/M4A<input type="file" name="audio_file" accept="audio/*" hidden></label>
+          <button type="button" class="btn btn-sm" id="preview">▶️ Nghe thử</button>
+        </div>
+        <span class="small muted" style="font-weight:400">Ví dụ ghi âm: "Tiểu nhị... tiểu nhị... tiểu nhị... có khách đặt món!" (tối đa 10 giây).</span></div>
+      <div class="grid grid-2">
+        <label class="field"><span>Lặp lại chuông mỗi (giây)</span><input class="input" type="number" min="3" max="60" name="ring_repeat_seconds" value="${n.ring_repeat_seconds}"></label>
+        <div class="stack">${sw('on_new_order', n.on_new_order, 'Báo khi khách đặt đơn mới')}${sw('on_payment_reported', n.on_payment_reported, 'Báo khi khách bấm "Đã chuyển khoản"')}</div>
+      </div>
+
+      <div class="channel-card stack">
+        <div class="row between wrap"><h3>💬 Zalo OA</h3>${sw('zl_enabled', n.zalo.enabled, 'Bật')}</div>
+        <div class="grid grid-2">
+          <label class="field"><span>App ID</span><input class="input" name="zl_app_id" value="${esc(n.zalo.app_id)}"></label>
+          <label class="field"><span>Secret key</span><input class="input" type="password" name="zl_secret_key" placeholder="${ph('zalo.secret_key')}" autocomplete="off"></label>
+          <label class="field"><span>Access token</span><input class="input" type="password" name="zl_access_token" placeholder="${ph('zalo.access_token')}" autocomplete="off"></label>
+          <label class="field"><span>Refresh token (tự làm mới)</span><input class="input" type="password" name="zl_refresh_token" placeholder="${ph('zalo.refresh_token')}" autocomplete="off"></label>
+        </div>
+        <div class="guide"><ol>
+          <li>Tạo <b>Zalo Official Account</b> cho quán và ứng dụng tại <b>developers.zalo.me</b>, liên kết OA với ứng dụng.</li>
+          <li>Lấy <b>App ID, Secret key</b> và cấp quyền OA để có <b>Access token + Refresh token</b> (phần mềm tự làm mới token).</li>
+          <li>Chủ quán & tiểu nhị <b>quan tâm (follow) OA</b> và nhắn 1 tin cho OA; lấy <b>user ID</b> trong mục Tin nhắn của OA → nhập ở "Kênh nhận chuông của tôi".</li>
+          <li>Lưu ý chính sách Zalo: OA chỉ gửi tin tư vấn miễn phí cho người đã tương tác với OA gần đây – nhân viên nên nhắn OA định kỳ.</li></ol></div>
+      </div>
+
+      <div class="channel-card stack">
+        <div class="row between wrap"><h3>✈️ Telegram (miễn phí, dễ cài)</h3>${sw('tg_enabled', n.telegram.enabled, 'Bật')}</div>
+        <label class="field"><span>Bot token</span><input class="input" type="password" name="tg_bot_token" placeholder="${ph('telegram.bot_token')}" autocomplete="off"></label>
+        <div class="guide"><ol><li>Chat với <b>@BotFather</b> → /newbot → nhận <b>bot token</b>.</li><li>Mỗi người nhắn /start cho bot, lấy <b>chat ID</b> (vd qua @userinfobot) → nhập ở "Kênh nhận chuông của tôi".</li></ol></div>
+      </div>
+
+      <div class="channel-card stack">
+        <div class="row between wrap"><h3>📞 Gọi điện đọc "Tiểu nhị..."</h3>${sw('call_enabled', c.enabled, 'Bật')}</div>
+        <div class="grid grid-2">
+          <label class="field"><span>Nhà cung cấp tổng đài</span><select class="input" name="call_provider"><option value="stringee" ${c.provider !== 'twilio' ? 'selected' : ''}>Stringee (Việt Nam)</option><option value="twilio" ${c.provider === 'twilio' ? 'selected' : ''}>Twilio (quốc tế)</option></select></label>
+          <label class="field"><span>Chỉ gọi nếu sau (phút) đơn chưa được xử lý</span><input class="input" type="number" min="0" max="30" name="call_delay" value="${c.delay_minutes}"><span class="small muted" style="font-weight:400">0 = gọi ngay khi có đơn</span></label>
+        </div>
+        <div data-provider="stringee" class="grid grid-2 ${c.provider === 'twilio' ? 'hidden' : ''}">
+          <label class="field"><span>API Key SID</span><input class="input" name="st_sid" value="${esc(c.stringee.api_key_sid)}"></label>
+          <label class="field"><span>API Key Secret</span><input class="input" type="password" name="st_secret" placeholder="${ph('call.stringee.api_key_secret')}" autocomplete="off"></label>
+          <label class="field"><span>Số gọi đi (đầu số đã mua)</span><input class="input" name="st_from" value="${esc(c.stringee.from_number)}" placeholder="84xxxxxxxxx"></label>
+        </div>
+        <div data-provider="twilio" class="grid grid-2 ${c.provider === 'twilio' ? '' : 'hidden'}">
+          <label class="field"><span>Account SID</span><input class="input" name="tw_sid" value="${esc(c.twilio.account_sid)}"></label>
+          <label class="field"><span>Auth token</span><input class="input" type="password" name="tw_token" placeholder="${ph('call.twilio.auth_token')}" autocomplete="off"></label>
+          <label class="field"><span>Số gọi đi</span><input class="input" name="tw_from" value="${esc(c.twilio.from_number)}" placeholder="+1xxxxxxxxxx"></label>
+        </div>
+        <div class="guide">Hệ thống gọi tới số của từng người bật "Gọi điện", đọc: <i>"Tiểu nhị. Tiểu nhị. Tiểu nhị. … có đơn hàng mới, bàn …, … món, tổng … đồng."</i> Đăng ký tài khoản & mua đầu số tại nhà cung cấp; cước gọi tính theo phút.</div>
+      </div>
+
+      <div class="channel-card stack">
+        <div class="row between wrap"><h3>🔗 Webhook (n8n / Make / Zapier…)</h3>${sw('wh_enabled', n.webhook.enabled, 'Bật')}</div>
+        <label class="field"><span>URL nhận POST JSON</span><input class="input" name="wh_url" value="${esc(n.webhook.url)}" placeholder="https://..."></label>
+        <div class="row"><button type="button" class="btn btn-sm" data-test="webhook">Gửi thử</button></div>
+        <div class="small muted">Dùng để nối thêm kênh khác (Zalo cá nhân qua dịch vụ trung gian, SMS, loa thông báo…).</div>
+      </div>
+      <button class="btn btn-primary btn-lg">💾 Lưu cấu hình chuông</button>
+    </form>`;
+  }
+
+  // ======================================================
+  // NHÂN VIÊN & PHÂN QUYỀN
+  // ======================================================
+  async function viewUsers($v) {
+    const users = await api('/users');
+    setActions('<button class="btn btn-sm btn-primary" id="add-user">➕ Thêm nhân viên</button>');
+    const yes = (b) => (b ? '✅' : '—');
+    $v.innerHTML = `<p class="muted small" style="margin-top:0"><b>Chủ quán</b>: toàn quyền. <b>Tiểu nhị</b>: chỉ xem & xử lý đơn hàng, mở/đóng ca, nhận chuông báo đơn. Tất cả tài khoản đang hoạt động đều nhận chuông theo kênh đã bật.</p>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>Tài khoản</th><th>Quyền</th><th>SĐT</th><th>App</th><th>Zalo</th><th>Telegram</th><th>Gọi điện</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+      ${users.map((u) => `<tr data-user="${u.id}"><td><b>${esc(u.display_name || u.username)}</b><div class="small muted">${esc(u.username)}${u.id === S.me.id ? ' (bạn)' : ''}</div></td>
+        <td><span class="badge ${u.role === 'owner' ? 'brand' : 'info'}">${u.role === 'owner' ? 'Chủ quán' : 'Tiểu nhị'}</span></td><td>${esc(u.phone) || '—'}</td>
+        <td>${yes(u.notify_app)} <span class="small muted">${u.push_devices} máy</span></td><td>${yes(u.notify_zalo)}</td><td>${yes(u.notify_telegram)}</td><td>${yes(u.notify_call)}</td>
+        <td>${u.active ? '<span class="badge ok">Hoạt động</span>' : '<span class="badge">Đã khóa</span>'}</td>
+        <td class="num" style="white-space:nowrap"><button class="btn btn-sm" data-edit>Sửa</button> ${u.id === S.me.id ? '' : '<button class="btn btn-sm btn-danger" data-del>Xóa</button>'}</td></tr>`).join('')}
+      </tbody></table></div>`;
+    document.getElementById('add-user').onclick = () => userModal(null);
+    $v.addEventListener('click', safe(async (e) => {
+      const b = e.target.closest('button');
+      const row = b?.closest('[data-user]');
+      if (!row) return;
+      const u = users.find((x) => x.id === Number(row.dataset.user));
+      if (b.hasAttribute('data-edit')) userModal(u);
+      if (b.hasAttribute('data-del')) {
+        if (!confirm(`Xóa tài khoản "${u.username}"?`)) return;
+        await api(`/users/${u.id}`, { method: 'DELETE' });
+        toast('Đã xóa', 'success');
+        route();
+      }
+    }));
+  }
+
+  function userModal(u) {
+    const m = openModal({
+      title: u ? `Sửa: ${u.display_name || u.username}` : 'Thêm nhân viên',
+      wide: true,
+      body: `<form class="stack" id="f"><div class="grid grid-2">
+        <label class="field"><span>Tên đăng nhập <span class="req">*</span></span><input class="input" name="username" value="${esc(u?.username || '')}" autocomplete="off"></label>
+        <label class="field"><span>${u ? 'Mật khẩu mới (để trống nếu không đổi)' : 'Mật khẩu <span class="req">*</span>'}</span><input class="input" type="password" name="password" autocomplete="new-password" minlength="6"></label>
+        <label class="field"><span>Tên hiển thị</span><input class="input" name="display_name" value="${esc(u?.display_name || '')}" placeholder="Tiểu nhị Minh"></label>
+        <label class="field"><span>Quyền</span><select class="input" name="role"><option value="staff" ${u?.role !== 'owner' ? 'selected' : ''}>Tiểu nhị (nhân viên)</option><option value="owner" ${u?.role === 'owner' ? 'selected' : ''}>Chủ quán (toàn quyền)</option></select></label>
+        <label class="field"><span>Số điện thoại (nhận cuộc gọi)</span><input class="input" name="phone" value="${esc(u?.phone || '')}"></label>
+        <label class="field"><span>Zalo user ID</span><input class="input" name="zalo_user_id" value="${esc(u?.zalo_user_id || '')}"></label>
+        <label class="field"><span>Telegram chat ID</span><input class="input" name="telegram_chat_id" value="${esc(u?.telegram_chat_id || '')}"></label>
+      </div>
+      <div class="field"><span>Nhận chuông "Tiểu nhị" qua</span><div class="row wrap" style="gap:18px">
+        ${sw('notify_app', u ? u.notify_app : true, '📱 App')}${sw('notify_zalo', u?.notify_zalo, '💬 Zalo')}${sw('notify_telegram', u?.notify_telegram, '✈️ Telegram')}${sw('notify_call', u?.notify_call, '📞 Gọi điện')}</div></div>
+      ${sw('active', u ? u.active : true, 'Tài khoản đang hoạt động')}
+      </form>`,
+      foot: `${u ? '<button class="btn" data-test-user="app">🔔 Gửi chuông thử</button>' : ''}<button class="btn" data-close>Hủy</button><button class="btn btn-primary" id="save">Lưu</button>`,
+    });
+    const f = m.querySelector('#f');
+    const body = () => ({
+      username: f.username.value, password: f.password.value, display_name: f.display_name.value, role: f.role.value, phone: f.phone.value,
+      zalo_user_id: f.zalo_user_id.value, telegram_chat_id: f.telegram_chat_id.value, notify_app: f.notify_app.checked, notify_zalo: f.notify_zalo.checked,
+      notify_telegram: f.notify_telegram.checked, notify_call: f.notify_call.checked, active: f.active.checked,
+    });
+    m.querySelector('#save').onclick = safe(async () => {
+      await api(u ? `/users/${u.id}` : '/users', { method: u ? 'PUT' : 'POST', body: body() });
+      toast('Đã lưu tài khoản', 'success');
+      closeModal();
+      route();
+    });
+    m.querySelector('[data-test-user]')?.addEventListener('click', safe(async () => {
+      const r = await api('/notify/test', { method: 'POST', body: { channel: 'app', user_id: u.id } });
+      toast(r.detail, 'success');
     }));
   }
 

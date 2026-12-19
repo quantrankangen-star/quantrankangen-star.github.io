@@ -1,0 +1,15 @@
+{
+  "name": "Quản trị cửa hàng – Tiểu nhị",
+  "short_name": "Tiểu nhị",
+  "description": "Nhận chuông báo đơn hàng mới và xử lý đơn",
+  "start_url": "/admin#/orders",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#15171c",
+  "theme_color": "#d9480f",
+  "lang": "vi",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

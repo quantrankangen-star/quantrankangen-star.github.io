@@ -6,9 +6,10 @@ const express = require('express');
 const multer = require('multer');
 const QRCode = require('qrcode');
 const config = require('../config');
-const { db, getSetting, setSetting, transaction, getAuthSecret, costAt } = require('../db');
+const { db, getSetting, setSetting, deepMerge, transaction, getAuthSecret, costAt } = require('../db');
 const banks = require('../banks');
 const { buildVietQRPayload, buildTransferContent } = require('../vietqr');
+const { bus, testChannel, vapidKeys, log: notifyLog } = require('../notify');
 const {
   STATUS_LABELS,
   hydrateOrders,
@@ -45,7 +46,7 @@ router.post('/login', (req, res) => {
   if (att.length >= 10) throw new HttpError(429, 'Đăng nhập sai quá nhiều lần, thử lại sau 15 phút');
   const { username, password } = req.body || {};
   const admin = db.prepare('SELECT * FROM admins WHERE username = ?').get(String(username || '').trim());
-  if (!admin || !verifyPassword(password, admin.password_hash)) {
+  if (!admin || !admin.active || !verifyPassword(password, admin.password_hash)) {
     att.push(now);
     loginAttempts.set(key, att);
     throw new HttpError(401, 'Sai tài khoản hoặc mật khẩu');
@@ -55,15 +56,16 @@ router.post('/login', (req, res) => {
     { uid: admin.id, v: admin.token_version, exp: now + config.TOKEN_TTL_HOURS * 3600 * 1000 },
     getAuthSecret()
   );
-  res.json({ token, username: admin.username });
+  res.json({ token, username: admin.username, role: admin.role });
 });
 
 function requireAuth(req, res, next) {
   const h = req.headers.authorization || '';
-  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  // EventSource (SSE) không gửi được header → cho phép token qua query chỉ với /events
+  const token = h.startsWith('Bearer ') ? h.slice(7) : req.path === '/events' ? String(req.query.token || '') : '';
   const payload = verifyToken(token, getAuthSecret());
-  const admin = payload && db.prepare('SELECT id, username, token_version FROM admins WHERE id = ?').get(payload.uid);
-  if (!admin || admin.token_version !== payload.v)
+  const admin = payload && db.prepare('SELECT * FROM admins WHERE id = ?').get(payload.uid);
+  if (!admin || !admin.active || admin.token_version !== payload.v)
     return res.status(401).json({ error: 'Phiên đăng nhập hết hạn, vui lòng đăng nhập lại' });
   req.admin = admin;
   next();
@@ -71,7 +73,88 @@ function requireAuth(req, res, next) {
 
 router.use(requireAuth);
 
-router.get('/me', (req, res) => res.json({ username: req.admin.username }));
+// Phân quyền: "Tiểu nhị" (staff) chỉ được xem/xử lý đơn, ca làm việc và thông báo của mình
+const STAFF_ALLOWED = [/^\/me(\/|$)/, /^\/change-password$/, /^\/orders(\/|$)/, /^\/shifts(\/|$)/, /^\/events$/, /^\/push\//, /^\/notify\/test$/];
+router.use((req, res, next) => {
+  if (req.admin.role === 'owner' || STAFF_ALLOWED.some((r) => r.test(req.path))) return next();
+  res.status(403).json({ error: 'Tài khoản Tiểu nhị không có quyền dùng chức năng này' });
+});
+
+function publicUser(u) {
+  return {
+    id: u.id, username: u.username, role: u.role, display_name: u.display_name, phone: u.phone,
+    zalo_user_id: u.zalo_user_id, telegram_chat_id: u.telegram_chat_id,
+    notify_app: !!u.notify_app, notify_zalo: !!u.notify_zalo, notify_telegram: !!u.notify_telegram, notify_call: !!u.notify_call,
+    active: !!u.active, push_devices: db.prepare('SELECT COUNT(*) AS c FROM push_subscriptions WHERE admin_id = ?').get(u.id).c,
+  };
+}
+
+router.get('/me', (req, res) => {
+  const store = getSetting('store');
+  const n = getSetting('notify');
+  res.json({
+    ...publicUser(req.admin),
+    store: { name: store.name, logo: store.logo, phone: store.phone, public_base_url: store.public_base_url },
+    ring: { text: n.ring_text, audio: n.ring_audio, repeat_seconds: n.ring_repeat_seconds },
+    channels: { zalo: !!n.zalo.enabled, telegram: !!n.telegram.enabled, call: !!n.call.enabled },
+    vapid_public_key: vapidKeys().publicKey,
+  });
+});
+
+// Mỗi người tự cập nhật kênh nhận chuông của mình
+router.put('/me/notify', (req, res) => {
+  const b = req.body || {};
+  db.prepare(
+    `UPDATE admins SET display_name=?, phone=?, zalo_user_id=?, telegram_chat_id=?, notify_app=?, notify_zalo=?, notify_telegram=?, notify_call=? WHERE id=?`
+  ).run(
+    str(b.display_name, 60), str(b.phone, 20), str(b.zalo_user_id, 40), str(b.telegram_chat_id, 40),
+    b.notify_app === false ? 0 : 1, b.notify_zalo ? 1 : 0, b.notify_telegram ? 1 : 0, b.notify_call ? 1 : 0, req.admin.id
+  );
+  res.json(publicUser(db.prepare('SELECT * FROM admins WHERE id = ?').get(req.admin.id)));
+});
+
+// =============== Thông báo thời gian thực (SSE) ===============
+router.get('/events', (req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.write('retry: 3000\n\n');
+  const onOrder = (o) => res.write(`event: order\ndata: ${JSON.stringify(o)}\n\n`);
+  bus.on('order', onOrder);
+  const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+  req.on('close', () => {
+    clearInterval(ping);
+    bus.off('order', onOrder);
+  });
+});
+
+// =============== Web Push (app trên điện thoại) ===============
+router.get('/push/key', (req, res) => res.json({ publicKey: vapidKeys().publicKey }));
+router.post('/push/subscribe', (req, res) => {
+  const sub = req.body?.subscription;
+  if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) throw new HttpError(400, 'Đăng ký thông báo không hợp lệ');
+  db.prepare(
+    `INSERT INTO push_subscriptions (admin_id, endpoint, keys, user_agent) VALUES (?,?,?,?)
+     ON CONFLICT(endpoint) DO UPDATE SET admin_id = excluded.admin_id, keys = excluded.keys, user_agent = excluded.user_agent`
+  ).run(req.admin.id, sub.endpoint, JSON.stringify({ p256dh: sub.keys.p256dh, auth: sub.keys.auth }), str(req.headers['user-agent'], 200));
+  res.json({ ok: true });
+});
+router.post('/push/unsubscribe', (req, res) => {
+  db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND admin_id = ?').run(str(req.body?.endpoint, 1000), req.admin.id);
+  res.json({ ok: true });
+});
+
+// Gửi thử 1 kênh (Tiểu nhị chỉ thử cho chính mình)
+router.post('/notify/test', async (req, res) => {
+  const target = req.body?.user_id && req.admin.role === 'owner' ? db.prepare('SELECT * FROM admins WHERE id = ?').get(toInt(req.body.user_id)) : req.admin;
+  if (!target) throw new HttpError(404, 'Không tìm thấy tài khoản');
+  try {
+    const detail = await testChannel(String(req.body?.channel || ''), target);
+    notifyLog('DHTEST01', 'test', req.body.channel, target.display_name || target.username, true, detail);
+    res.json({ ok: true, detail });
+  } catch (e) {
+    notifyLog('DHTEST01', 'test', String(req.body?.channel || ''), target.display_name || target.username, false, e.message);
+    throw new HttpError(400, e.message);
+  }
+});
 
 router.post('/change-password', (req, res) => {
   const { current_password, new_password, new_username } = req.body || {};
@@ -116,7 +199,8 @@ function removeUploadIfUnused(url) {
   const used =
     db.prepare('SELECT 1 FROM products WHERE image = ? LIMIT 1').get(url) ||
     JSON.stringify(getSetting('store')).includes(url) ||
-    JSON.stringify(getSetting('payment')).includes(url);
+    JSON.stringify(getSetting('payment')).includes(url) ||
+    JSON.stringify(getSetting('notify')).includes(url);
   if (used) return;
   const rel = url.slice(config.UPLOAD_URL_PREFIX.length + 1);
   const full = path.resolve(config.UPLOAD_DIR, rel);
@@ -193,6 +277,146 @@ router.put('/settings/shifts', (req, res) => {
   if (!templates.length) throw new HttpError(400, 'Cần ít nhất 1 ca hợp lệ (tên, giờ bắt đầu HH:mm, giờ kết thúc HH:mm)');
   setSetting('shifts', { templates });
   res.json({ templates });
+});
+
+// =============== Nhân viên & phân quyền (chỉ chủ quán) ===============
+router.get('/users', (req, res) => res.json(db.prepare('SELECT * FROM admins ORDER BY role DESC, id').all().map(publicUser)));
+
+function userPayload(b, old = {}) {
+  const username = b.username !== undefined ? str(b.username, 40) : old.username;
+  if (!/^[A-Za-z0-9_.@-]{3,40}$/.test(username || '')) throw new HttpError(400, 'Tên đăng nhập 3-40 ký tự, không dấu, không khoảng trắng');
+  const pick = (k, def) => (b[k] !== undefined ? b[k] : def);
+  return {
+    username,
+    role: pick('role', old.role || 'staff') === 'owner' ? 'owner' : 'staff',
+    display_name: str(pick('display_name', old.display_name || ''), 60),
+    phone: str(pick('phone', old.phone || ''), 20),
+    zalo_user_id: str(pick('zalo_user_id', old.zalo_user_id || ''), 40),
+    telegram_chat_id: str(pick('telegram_chat_id', old.telegram_chat_id || ''), 40),
+    notify_app: pick('notify_app', old.notify_app ?? 1) ? 1 : 0,
+    notify_zalo: pick('notify_zalo', old.notify_zalo ?? 0) ? 1 : 0,
+    notify_telegram: pick('notify_telegram', old.notify_telegram ?? 0) ? 1 : 0,
+    notify_call: pick('notify_call', old.notify_call ?? 0) ? 1 : 0,
+    active: pick('active', old.active ?? 1) ? 1 : 0,
+  };
+}
+const ownerCount = (excludeId = 0) =>
+  db.prepare("SELECT COUNT(*) AS c FROM admins WHERE role = 'owner' AND active = 1 AND id <> ?").get(excludeId).c;
+
+router.post('/users', (req, res) => {
+  const u = userPayload(req.body || {});
+  const pw = String(req.body?.password || '');
+  if (pw.length < 6) throw new HttpError(400, 'Mật khẩu tối thiểu 6 ký tự');
+  if (db.prepare('SELECT 1 FROM admins WHERE username = ?').get(u.username)) throw new HttpError(409, 'Tên đăng nhập đã tồn tại');
+  const r = db
+    .prepare(
+      `INSERT INTO admins (username, password_hash, role, display_name, phone, zalo_user_id, telegram_chat_id, notify_app, notify_zalo, notify_telegram, notify_call, active)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
+    )
+    .run(u.username, hashPassword(pw), u.role, u.display_name, u.phone, u.zalo_user_id, u.telegram_chat_id, u.notify_app, u.notify_zalo, u.notify_telegram, u.notify_call, u.active);
+  res.status(201).json(publicUser(db.prepare('SELECT * FROM admins WHERE id = ?').get(Number(r.lastInsertRowid))));
+});
+
+router.put('/users/:id', (req, res) => {
+  const id = toInt(req.params.id);
+  const old = db.prepare('SELECT * FROM admins WHERE id = ?').get(id);
+  if (!old) throw new HttpError(404, 'Không tìm thấy tài khoản');
+  const u = userPayload(req.body || {}, old);
+  if ((u.role !== 'owner' || !u.active) && old.role === 'owner' && ownerCount(id) === 0)
+    throw new HttpError(400, 'Phải còn ít nhất 1 tài khoản Chủ quán đang hoạt động');
+  if (db.prepare('SELECT 1 FROM admins WHERE username = ? AND id <> ?').get(u.username, id)) throw new HttpError(409, 'Tên đăng nhập đã tồn tại');
+  const pw = String(req.body?.password || '');
+  if (pw && pw.length < 6) throw new HttpError(400, 'Mật khẩu tối thiểu 6 ký tự');
+  const bump = pw || u.role !== old.role || !u.active ? 1 : 0; // đổi mật khẩu/quyền → đăng xuất phiên cũ
+  db.prepare(
+    `UPDATE admins SET username=?, role=?, display_name=?, phone=?, zalo_user_id=?, telegram_chat_id=?, notify_app=?, notify_zalo=?, notify_telegram=?, notify_call=?, active=?,
+       password_hash = COALESCE(?, password_hash), token_version = token_version + ? WHERE id=?`
+  ).run(u.username, u.role, u.display_name, u.phone, u.zalo_user_id, u.telegram_chat_id, u.notify_app, u.notify_zalo, u.notify_telegram, u.notify_call, u.active, pw ? hashPassword(pw) : null, bump, id);
+  res.json(publicUser(db.prepare('SELECT * FROM admins WHERE id = ?').get(id)));
+});
+
+router.delete('/users/:id', (req, res) => {
+  const id = toInt(req.params.id);
+  if (id === req.admin.id) throw new HttpError(400, 'Không thể xóa chính mình');
+  const old = db.prepare('SELECT * FROM admins WHERE id = ?').get(id);
+  if (old?.role === 'owner' && ownerCount(id) === 0) throw new HttpError(400, 'Phải còn ít nhất 1 tài khoản Chủ quán');
+  db.prepare('DELETE FROM admins WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
+// =============== Cấu hình chuông & kênh thông báo (chỉ chủ quán) ===============
+const SECRET_PATHS = [['telegram', 'bot_token'], ['zalo', 'secret_key'], ['zalo', 'access_token'], ['zalo', 'refresh_token'], ['call', 'stringee', 'api_key_secret'], ['call', 'twilio', 'auth_token']];
+const getPath = (o, p) => p.reduce((a, k) => a?.[k], o);
+const setPath = (o, p, v) => {
+  p.slice(0, -1).reduce((a, k) => (a[k] = a[k] || {}), o)[p[p.length - 1]] = v;
+};
+
+function maskedNotify() {
+  const n = structuredClone(getSetting('notify'));
+  n.secrets_set = {};
+  for (const p of SECRET_PATHS) {
+    n.secrets_set[p.join('.')] = !!getPath(n, p);
+    setPath(n, p, '');
+  }
+  delete n.zalo.expires_at;
+  return n;
+}
+
+router.get('/settings/notify', (req, res) => res.json(maskedNotify()));
+
+router.put('/settings/notify', (req, res) => {
+  const b = req.body || {};
+  const old = getSetting('notify');
+  const next = deepMerge(structuredClone(old), {
+    ring_text: str(b.ring_text, 120) || old.ring_text,
+    ring_audio: str(b.ring_audio, 300),
+    ring_repeat_seconds: Math.min(60, Math.max(3, toInt(b.ring_repeat_seconds, 6))),
+    on_new_order: b.on_new_order !== false,
+    on_payment_reported: b.on_payment_reported !== false,
+    telegram: { enabled: !!b.telegram?.enabled },
+    zalo: { enabled: !!b.zalo?.enabled, app_id: str(b.zalo?.app_id, 40) },
+    call: {
+      enabled: !!b.call?.enabled,
+      provider: b.call?.provider === 'twilio' ? 'twilio' : 'stringee',
+      delay_minutes: Math.min(30, Math.max(0, toInt(b.call?.delay_minutes, 0))),
+      stringee: { api_key_sid: str(b.call?.stringee?.api_key_sid, 80), from_number: str(b.call?.stringee?.from_number, 20) },
+      twilio: { account_sid: str(b.call?.twilio?.account_sid, 80), from_number: str(b.call?.twilio?.from_number, 20) },
+    },
+    webhook: { enabled: !!b.webhook?.enabled, url: str(b.webhook?.url, 500) },
+  });
+  // Khóa bí mật: để trống = giữ nguyên; gửi "__clear__" = xóa
+  for (const p of SECRET_PATHS) {
+    const v = getPath(b, p);
+    if (v === '__clear__') setPath(next, p, '');
+    else if (v) setPath(next, p, str(v, 500));
+  }
+  if (getPath(b, ['zalo', 'access_token'])) next.zalo.expires_at = 0;
+  setSetting('notify', next);
+  if (old.ring_audio && old.ring_audio !== next.ring_audio) removeUploadIfUnused(old.ring_audio);
+  res.json(maskedNotify());
+});
+
+router.get('/notify/logs', (req, res) => {
+  res.json(db.prepare('SELECT * FROM notification_logs ORDER BY id DESC LIMIT ?').all(Math.min(300, toInt(req.query.limit, 100))));
+});
+
+// Upload file âm thanh chuông (ghi âm giọng "Tiểu nhị... tiểu nhị...")
+const AUDIO_MIME = { 'audio/mpeg': '.mp3', 'audio/mp3': '.mp3', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/aac': '.aac', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/ogg': '.ogg', 'audio/webm': '.webm' };
+const uploadAudio = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = path.join(config.UPLOAD_DIR, 'audio');
+      fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(4).toString('hex')}${AUDIO_MIME[file.mimetype]}`),
+  }),
+  limits: { fileSize: 3 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => (AUDIO_MIME[file.mimetype] ? cb(null, true) : cb(new HttpError(400, 'Chỉ nhận file âm thanh MP3, M4A, WAV, OGG (≤ 3MB)'))),
+});
+router.post('/uploads/audio', uploadAudio.single('audio'), (req, res) => {
+  if (!req.file) throw new HttpError(400, 'Chưa chọn file');
+  res.status(201).json({ url: fileToUrl(req.file), size: req.file.size });
 });
 
 // QR thử nghiệm VietQR 10.000đ với thông tin đang nhập (chưa cần lưu)

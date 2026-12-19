@@ -161,6 +161,45 @@ CREATE TABLE IF NOT EXISTS order_events (
 );
 `);
 
+// ---------------- Nâng cấp CSDL (thêm cột cho DB cũ) ----------------
+function addColumn(table, def) {
+  const name = def.split(' ')[0];
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${def}`);
+}
+// Phân quyền & kênh nhận chuông cho từng tài khoản
+addColumn('admins', "role TEXT NOT NULL DEFAULT 'owner'"); // owner = chủ quán, staff = tiểu nhị
+addColumn('admins', "display_name TEXT NOT NULL DEFAULT ''");
+addColumn('admins', "phone TEXT NOT NULL DEFAULT ''");
+addColumn('admins', "zalo_user_id TEXT NOT NULL DEFAULT ''");
+addColumn('admins', "telegram_chat_id TEXT NOT NULL DEFAULT ''");
+addColumn('admins', 'notify_app INTEGER NOT NULL DEFAULT 1');
+addColumn('admins', 'notify_zalo INTEGER NOT NULL DEFAULT 0');
+addColumn('admins', 'notify_telegram INTEGER NOT NULL DEFAULT 0');
+addColumn('admins', 'notify_call INTEGER NOT NULL DEFAULT 0');
+addColumn('admins', 'active INTEGER NOT NULL DEFAULT 1');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id INTEGER NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  keys TEXT NOT NULL,
+  user_agent TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS notification_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_code TEXT NOT NULL DEFAULT '',
+  event TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL DEFAULT '',
+  ok INTEGER NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+`);
+
 // ---------------- Cài đặt mặc định ----------------
 const DEFAULT_SETTINGS = {
   store: {
@@ -183,6 +222,24 @@ const DEFAULT_SETTINGS = {
     static_qr_image: '',
     show_static_qr: false,
   },
+  // Chuông báo đơn mới "Tiểu nhị... tiểu nhị... tiểu nhị"
+  notify: {
+    ring_text: 'Tiểu nhị... tiểu nhị... tiểu nhị... Có đơn hàng mới!',
+    ring_audio: '', // file ghi âm tự tải lên (mp3/m4a/wav), để trống = đọc giọng nói tự động
+    ring_repeat_seconds: 6,
+    on_new_order: true,
+    on_payment_reported: true,
+    telegram: { enabled: false, bot_token: '' },
+    zalo: { enabled: false, app_id: '', secret_key: '', access_token: '', refresh_token: '', expires_at: 0 },
+    call: {
+      enabled: false,
+      provider: 'stringee', // stringee | twilio
+      delay_minutes: 0, // gọi nếu sau N phút đơn vẫn chưa được xử lý (0 = gọi ngay)
+      stringee: { api_key_sid: '', api_key_secret: '', from_number: '' },
+      twilio: { account_sid: '', auth_token: '', from_number: '' },
+    },
+    webhook: { enabled: false, url: '' },
+  },
   shifts: {
     templates: [
       { name: 'Ca sáng', start: '06:00', end: '11:00' },
@@ -202,8 +259,20 @@ function getSetting(key) {
   const def = DEFAULT_SETTINGS[key];
   if (!row) return def === undefined ? null : structuredClone(def);
   const val = JSON.parse(row.value);
-  if (def && typeof def === 'object' && !Array.isArray(def)) return { ...structuredClone(def), ...val };
+  if (isPlainObject(def)) return deepMerge(structuredClone(def), val);
   return val;
+}
+
+function isPlainObject(v) {
+  return v && typeof v === 'object' && !Array.isArray(v);
+}
+/** Gộp sâu: giữ giá trị mặc định cho các khóa mới thêm ở phiên bản sau. */
+function deepMerge(target, src) {
+  if (!isPlainObject(src)) return target;
+  for (const [k, v] of Object.entries(src)) {
+    target[k] = isPlainObject(v) && isPlainObject(target[k]) ? deepMerge(target[k], v) : v;
+  }
+  return target;
 }
 
 function setSetting(key, value) {
@@ -270,6 +339,7 @@ module.exports = {
   DEFAULT_SETTINGS,
   getSetting,
   setSetting,
+  deepMerge,
   transaction,
   getAuthSecret,
   ensureDefaultAdmin,

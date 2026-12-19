@@ -7,6 +7,9 @@ const { buildVietQRPayload, buildTransferContent } = require('../vietqr');
 const { getPublicMenu, createOrder, getOrderByCode, addOrderEvent, priceCart } = require('../services');
 const { db } = require('../db');
 const { HttpError } = require('../util');
+const { notifyOrder } = require('../notify');
+
+const originOf = (req) => `${req.protocol}://${req.get('host')}`;
 
 const router = express.Router();
 
@@ -69,6 +72,8 @@ router.post('/orders', rateLimit, (req, res) => {
     })),
   });
   res.status(201).json(publicOrder(order));
+  // Đổ chuông "Tiểu nhị..." cho chủ quán & nhân viên (không làm chậm phản hồi cho khách)
+  setImmediate(() => Promise.resolve(notifyOrder(order, 'new_order', { baseUrl: originOf(req) })).catch((e) => console.error('notify', e)));
 });
 
 function maskPhone(p) {
@@ -155,6 +160,8 @@ router.post('/orders/:code/paid', (req, res) => {
        WHERE id = ?`
     ).run(now, now, o.id);
     addOrderEvent(o.id, 'payment_reported', 'Khách báo đã chuyển khoản', now);
+    const updated = getOrderByCode(o.code);
+    setImmediate(() => Promise.resolve(notifyOrder(updated, 'payment_reported', { baseUrl: originOf(req) })).catch((e) => console.error('notify', e)));
   }
   res.json(publicOrder(getOrderByCode(o.code)));
 });

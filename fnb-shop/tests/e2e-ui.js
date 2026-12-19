@@ -100,9 +100,18 @@ const step = async (name, fn) => {
     await page.waitForSelector('.status-banner.warn');
   });
 
+  await step('Màn hình quản trị đổ chuông "Tiểu nhị..." khi có đơn và tắt khi bấm Đã nhận', async () => {
+    await admin.waitForSelector('#ring-overlay.show', { timeout: 15000 });
+    assert.match(await admin.textContent('#ring-overlay'), new RegExp(code));
+    await admin.click('[data-ring=ack]');
+    await admin.waitForSelector('#ring-overlay.show', { state: 'detached', timeout: 3000 }).catch(() => {});
+    assert.equal(await admin.locator('#ring-overlay.show').count(), 0);
+  });
+
   await step('Admin thấy đơn, xác nhận đã thu tiền → Đang làm → Hoàn thành; khách thấy cập nhật', async () => {
     await admin.goto(`${BASE}/admin#/orders`);
     await admin.waitForSelector('#tabs .chip');
+    if (await admin.locator('#ring-overlay.show').count()) await admin.click('[data-ring=mute]'); // chuông "khách báo đã CK"
     await admin.fill('#f-q', code);
     await admin.click('#tabs [data-st="all"]');
     const card = admin.locator('.order-card', { hasText: code });
@@ -118,6 +127,10 @@ const step = async (name, fn) => {
     await page.waitForSelector('.status-banner.ok');
   });
 
+  const dismissRing = async () => {
+    if (await admin.locator('#ring-overlay.show').count()) await admin.click('[data-ring=mute]');
+  };
+  await dismissRing();
   await step('Cập nhật giá vốn theo bảng (theo tháng) và xem lịch sử', async () => {
     await admin.goto(`${BASE}/admin#/costs`);
     await admin.click('label:has([name=mode][value=month]) span');

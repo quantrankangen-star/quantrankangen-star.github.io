@@ -27,6 +27,10 @@ function createApp() {
   app.use('/api', (req, res) => res.status(404).json({ error: 'Không tìm thấy API' }));
 
   app.use(config.UPLOAD_URL_PREFIX, express.static(config.UPLOAD_DIR, { maxAge: '30d', immutable: true, fallthrough: false }));
+  app.get('/sw.js', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(config.ROOT, 'public', 'sw.js'));
+  });
   app.use(express.static(path.join(config.ROOT, 'public'), { maxAge: '1h', extensions: ['html'] }));
   app.get('/admin', (req, res) => res.sendFile(path.join(config.ROOT, 'public', 'admin.html')));
 
@@ -37,7 +41,7 @@ function createApp() {
     let message = err.message;
     if (err instanceof multer.MulterError) {
       status = 400;
-      message = err.code === 'LIMIT_FILE_SIZE' ? 'Ảnh quá lớn' : 'Lỗi tải ảnh';
+      message = err.code === 'LIMIT_FILE_SIZE' ? 'File quá lớn' : 'Lỗi tải file';
     } else if (err.type === 'entity.parse.failed') {
       status = 400;
       message = 'Dữ liệu gửi lên không hợp lệ';

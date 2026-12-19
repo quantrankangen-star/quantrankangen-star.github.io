@@ -15,7 +15,7 @@ Menu đặt món qua **link / QR** (tối ưu điện thoại), thanh toán **Vi
 | QR | Tự sinh chuỗi chuẩn **VietQR/EMVCo** + thư viện `qrcode` | Không phụ thuộc API bên ngoài, chạy cả khi offline |
 | Upload ảnh | `multer`, ảnh được **nén ở trình duyệt** (WebP, ≤1200px) trước khi gửi | Ảnh 3MB → ~100KB, menu tải nhanh |
 
-Chỉ 3 thư viện: `express`, `multer`, `qrcode`.
+Chỉ 4 thư viện: `express`, `multer`, `qrcode`, `web-push`.
 
 ## Cài đặt & chạy
 
@@ -44,9 +44,10 @@ npm test       # chạy bộ kiểm thử tự động (dùng CSDL tạm, không
 
 ## Tài khoản admin mặc định
 
-| Tài khoản | Mật khẩu |
-|---|---|
-| `admin` | `admin123` |
+| Tài khoản | Mật khẩu | Quyền |
+|---|---|---|
+| `admin` | `admin123` | Chủ quán (toàn quyền) |
+| `tieunhi` | `tieunhi123` | Tiểu nhị – nhân viên (tạo sẵn trong dữ liệu mẫu) |
 
 ➡️ Đăng nhập xong vào **Cài đặt → Đổi tài khoản / mật khẩu** để đổi ngay. Đổi mật khẩu sẽ đăng xuất mọi phiên cũ.
 (Có thể đặt sẵn bằng biến môi trường `ADMIN_USERNAME`, `ADMIN_PASSWORD` trước lần chạy đầu.)
@@ -69,6 +70,35 @@ npm test       # chạy bộ kiểm thử tự động (dùng CSDL tạm, không
 
 Mỗi đơn hàng, server tự sinh QR với **đúng số tiền của đơn (tính ở server)** và **nội dung chứa mã đơn**, khách chỉ cần quét là app ngân hàng điền sẵn.
 
+## 🔔 Chuông báo đơn "Tiểu nhị... tiểu nhị... tiểu nhị"
+
+Khi khách bấm **Xác nhận đặt hàng** (và khi khách bấm "Tôi đã chuyển khoản"), hệ thống đổ chuông cho **chủ quán và mọi nhân viên đang hoạt động**, qua các kênh mỗi người tự bật trong **Chuông báo đơn → Kênh nhận chuông của tôi**:
+
+| Kênh | Cách hoạt động | Cần chuẩn bị |
+|---|---|---|
+| 🖥️ **Màn hình phần mềm** | Báo tức thì (kết nối trực tiếp SSE): màn hình đỏ, đọc **"Tiểu nhị... tiểu nhị... tiểu nhị"** bằng giọng tiếng Việt (hoặc **file ghi âm giọng của quán**), rung, lặp lại mỗi N giây tới khi bấm **Đã nhận** | Mở trang quản trị; chạm 1 lần để trình duyệt cho phép phát âm thanh (có nút "Bật chuông") |
+| 📱 **App trên điện thoại** (PWA + Web Push) | Thông báo đẩy kèm rung **cả khi đã khóa màn hình / đóng app** | Truy cập qua **HTTPS** → "Thêm vào màn hình chính" → bấm **Bật thông báo trên máy này**. iPhone cần iOS 16.4+ và mở từ biểu tượng ngoài màn hình chính |
+| 💬 **Zalo** (Zalo Official Account) | Gửi tin nhắn chi tiết đơn tới Zalo từng người | OA của quán + ứng dụng tại developers.zalo.me (App ID, Secret key, Access/Refresh token – phần mềm tự làm mới token); mỗi người follow OA, nhập Zalo user ID |
+| 📞 **Gọi điện thoại** | Tổng đài gọi tới số từng người, đọc: *"Tiểu nhị. Tiểu nhị. Tiểu nhị. … có đơn hàng mới, bàn …, … món, tổng … đồng"*. Có thể chọn **chỉ gọi nếu sau N phút đơn chưa được xử lý** để tiết kiệm cước | Tài khoản **Stringee** (Việt Nam) hoặc **Twilio** + đầu số gọi đi |
+| ✈️ **Telegram** | Tin nhắn chi tiết đơn (miễn phí) | Bot token từ @BotFather, chat ID từng người |
+| 🔗 **Webhook** | POST JSON (đơn hàng, nội dung, câu đọc) | URL n8n / Make / Zapier… để nối thêm SMS, loa báo, Zalo cá nhân qua dịch vụ trung gian |
+
+- Mỗi kênh có nút **Gửi thử**; mục **Nhật ký gửi thông báo** ghi lại thành công/lỗi từng lần gửi.
+- Khóa bí mật (token, secret) chỉ chủ quán xem/sửa, không hiển thị lại sau khi lưu.
+- ⚠️ Zalo / Stringee / Twilio là dịch vụ bên ngoài: tích hợp viết theo tài liệu API chính thức nhưng **chưa được chạy thử với tài khoản thật** (cần thông tin của quán) — hãy dùng nút **Gửi thử** sau khi nhập cấu hình. Theo chính sách Zalo, OA chỉ gửi tin tư vấn miễn phí cho người đã tương tác với OA gần đây.
+- Lịch "gọi sau N phút" được giữ trong bộ nhớ: nếu khởi động lại server trong lúc chờ thì cuộc gọi đó bị bỏ qua.
+
+### Phân quyền nhân viên
+
+**Quản trị → Nhân viên** (chỉ chủ quán): thêm/sửa/khóa/xóa tài khoản, đặt quyền, SĐT, Zalo ID, Telegram ID, kênh nhận chuông, gửi chuông thử.
+
+| Quyền | Được dùng |
+|---|---|
+| **Chủ quán** | Toàn bộ chức năng |
+| **Tiểu nhị** | Đơn hàng (xem, đổi trạng thái, xác nhận thu tiền, tạo đơn tại quầy, in phiếu), mở/đóng ca, nhận chuông & tự cài kênh nhận chuông của mình. Không xem được thực đơn, giá vốn, báo cáo, cài đặt |
+
+Hệ thống luôn giữ ít nhất 1 tài khoản Chủ quán; khóa tài khoản / đổi quyền / đổi mật khẩu sẽ đăng xuất phiên cũ ngay.
+
 ## Hướng dẫn nhanh cho chủ quán
 
 | Việc | Ở đâu |
@@ -80,6 +110,8 @@ Mỗi đơn hàng, server tự sinh QR với **đúng số tiền của đơn (t
 | Nhóm gia vị / topping / phụ kiện: 1 hoặc nhiều lựa chọn, bắt buộc, giá cộng thêm, gán cho món hoặc cả danh mục | **Gia vị & Phụ kiện** |
 | Nhập giá vốn nhanh dạng bảng, theo **ngày** hoặc **tháng**, xem lịch sử | **Giá vốn** |
 | Báo cáo theo ngày / tháng / ca, biểu đồ, xuất CSV (mở bằng Excel) | **Báo cáo** |
+| Chuông "Tiểu nhị" qua app / Zalo / gọi điện / Telegram, ghi âm giọng chuông | **Chuông báo đơn** |
+| Tài khoản nhân viên & phân quyền | **Nhân viên** |
 
 **Tham số link menu**: `/?table=5&source=qr` → khách ngồi bàn 5, quét QR tại quán; `/?source=link` → khách đặt qua link gửi. Nguồn đơn hiển thị trên từng đơn.
 
@@ -101,6 +133,7 @@ fnb-shop/
 │   ├── services.js       # Nghiệp vụ: menu, tính giá đơn ở server, ca, báo cáo
 │   ├── vietqr.js         # Sinh payload VietQR (EMVCo + CRC16)
 │   ├── banks.js          # Danh sách ngân hàng & mã BIN
+│   ├── notify.js         # Chuông "Tiểu nhị": SSE, Web Push, Zalo OA, Telegram, gọi điện, webhook
 │   ├── seed.js           # Dữ liệu mẫu
 │   └── routes/
 │       ├── public.js     # API cho khách: menu, đặt hàng, thanh toán, theo dõi đơn
@@ -109,8 +142,9 @@ fnb-shop/
 │   ├── index.html        # Trang khách (menu → giỏ → thanh toán)
 │   ├── admin.html        # Trang quản trị
 │   ├── css/ app.css, admin.css
-│   └── js/  common.js, customer.js, admin.js
-├── tests/api.test.js     # Kiểm thử tự động
+│   ├── js/  common.js, customer.js, admin.js, ringer.js (chuông)
+│   ├── sw.js, manifest.webmanifest, icons/   # app PWA + thông báo đẩy
+├── tests/                # api.test.js, notify.test.js (npm test), e2e-ui.js (Playwright)
 ├── data/                 # (tự tạo) shop.db + uploads/ – KHÔNG commit, nhớ sao lưu
 ├── .env.example · Dockerfile · CHECKLIST.md
 ```
@@ -128,6 +162,7 @@ Sao chép `.env.example` thành `.env` (được tự đọc khi `npm start`):
 | `MAX_UPLOAD_BYTES` | `5242880` | Dung lượng ảnh tối đa |
 | `AUTH_SECRET` | tự sinh, lưu trong DB | Khóa ký phiên đăng nhập |
 | `SEED_ON_EMPTY` | `1` | `0` = không tự nạp dữ liệu mẫu |
+| `VAPID_SUBJECT` | `mailto:admin@example.com` | Liên hệ gửi kèm thông báo đẩy – nên đặt email/URL thật của quán |
 
 **Chuyển ảnh lên cloud sau này**: toàn bộ upload nằm trong `server/routes/admin.js` (`multer.diskStorage` + `fileToUrl`). Thay storage bằng S3/R2/Cloudinary và trả URL đầy đủ; DB chỉ lưu URL nên không cần đổi chỗ khác.
 
@@ -151,3 +186,6 @@ Sao chép `.env.example` thành `.env` (được tự đọc khi `npm start`):
 - Mật khẩu băm `scrypt`, token ký HMAC có hạn, giới hạn số lần đăng nhập sai và số đơn/IP.
 - Upload chỉ nhận ảnh JPG/PNG/WEBP/GIF, giới hạn dung lượng; ảnh cũ bị xóa khi thay.
 - Trang xem đơn của khách che bớt số điện thoại.
+- Phân quyền Chủ quán / Tiểu nhị kiểm tra ở server cho từng API.
+
+> 💡 Nếu đặt sau Nginx, tắt buffering cho `/api/admin/events` (`proxy_buffering off;`) để chuông báo tức thì; nếu kết nối trực tiếp bị chặn, trang vẫn tự kiểm tra đơn mới 10 giây/lần.

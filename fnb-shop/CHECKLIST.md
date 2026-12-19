@@ -1,6 +1,6 @@
 # ✅ Checklist kiểm thử
 
-Cột **Kiểm chứng**: `API` = bộ test tự động `npm test` (14 test), `E2E` = kịch bản trình duyệt `node tests/e2e-ui.js` (9 bước, Playwright), `Tay` = kiểm tra trực tiếp trên giao diện (ảnh chụp điện thoại & máy tính).
+Cột **Kiểm chứng**: `API` = bộ test tự động `npm test` (24 test), `E2E` = kịch bản trình duyệt `node tests/e2e-ui.js` (10 bước, Playwright), `Tay` = kiểm tra trực tiếp trên giao diện (ảnh chụp điện thoại & máy tính).
 
 ## 1. Cấu hình linh hoạt
 - [x] Tên mặc định `Cửa Hàng Demo`, đổi tên/logo/SĐT/địa chỉ/giờ mở cửa/thông báo trong **Cài đặt**, áp dụng ngay cho menu — *API, Tay*
@@ -54,3 +54,18 @@ Cột **Kiểm chứng**: `API` = bộ test tự động `npm test` (14 test), `
 - [x] Dữ liệu mẫu tự nạp lần đầu (`npm run seed` để làm mới) — *Tay*
 - [x] Mobile-first cho khách, nút lớn ≥ 48px; admin dùng tốt trên máy tính/máy tính bảng/điện thoại — *Tay*
 - [x] Không lỗi JavaScript trên trang trong toàn bộ kịch bản E2E — *E2E*
+
+## 7. Chuông báo đơn "Tiểu nhị" & phân quyền
+- [x] Khách xác nhận đặt hàng → mọi màn hình quản trị đang mở nhận sự kiện tức thì (SSE) và đổ chuông "Tiểu nhị... tiểu nhị... tiểu nhị" — *API, E2E*
+- [x] Màn hình chuông lặp lại đến khi bấm **Đã nhận** / **Tắt chuông**; nhiều đơn dồn vào cùng danh sách — *E2E*
+- [x] Báo thêm khi khách bấm "Tôi đã chuyển khoản"; bật/tắt từng loại sự kiện — *API*
+- [x] Tiểu nhị đăng nhập trên điện thoại nhận chuông khi khách đặt món — *Tay (Playwright, Pixel 7)*
+- [x] Dự phòng kiểm tra đơn mới 10 giây/lần nếu kết nối trực tiếp bị chặn — *Tay (code)*
+- [x] Âm chuông: giọng đọc tiếng Việt tự động, **ghi âm trực tiếp** hoặc tải file MP3/M4A; nghe thử — *API (upload), Tay*
+- [x] App PWA (manifest, icon, service worker) + đăng ký/hủy **Web Push** theo thiết bị — *API*. Nhận thông báo đẩy thật trên điện thoại **chưa kiểm chứng được** trong môi trường kiểm thử (Chrome headless không hỗ trợ push)
+- [x] Webhook nhận đúng nội dung + câu đọc "Tiểu nhị. Tiểu nhị. Tiểu nhị." — *API (server webhook cục bộ)*
+- [ ] Zalo OA / Telegram / gọi điện Stringee / Twilio: đã viết theo tài liệu API, có nút Gửi thử & nhật ký lỗi rõ ràng (đã kiểm tra nhánh lỗi) — **cần thử với tài khoản thật của quán**
+- [x] Khóa bí mật được ẩn khi đọc lại, để trống = giữ nguyên — *API*
+- [x] Quyền **Tiểu nhị** chỉ dùng Đơn hàng / Ca / Chuông của mình; gọi API khác bị chặn 403, menu ẩn mục không có quyền — *API, Tay*
+- [x] Quản lý nhân viên: thêm, sửa, khóa (đăng xuất ngay), xóa; luôn giữ ≥ 1 Chủ quán — *API*
+- [x] Nhật ký gửi thông báo theo từng kênh/người nhận — *API*
