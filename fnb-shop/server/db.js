@@ -178,6 +178,13 @@ addColumn('admins', 'notify_zalo INTEGER NOT NULL DEFAULT 0');
 addColumn('admins', 'notify_telegram INTEGER NOT NULL DEFAULT 0');
 addColumn('admins', 'notify_call INTEGER NOT NULL DEFAULT 0');
 addColumn('admins', 'active INTEGER NOT NULL DEFAULT 1');
+// Thông tin hẹn giờ & giao hàng của đơn
+addColumn('orders', 'scheduled_at TEXT'); // NULL = sớm nhất có thể
+addColumn('orders', "ward TEXT NOT NULL DEFAULT ''"); // phường / xã
+addColumn('orders', "address_note TEXT NOT NULL DEFAULT ''"); // tòa nhà, tầng, cổng, chỉ đường cho shipper
+addColumn('orders', "geo TEXT NOT NULL DEFAULT ''"); // "vĩ độ,kinh độ" khi khách bấm "Dùng vị trí hiện tại"
+addColumn('orders', "recipient_name TEXT NOT NULL DEFAULT ''"); // người nhận (nếu khác người đặt)
+addColumn('orders', "recipient_phone TEXT NOT NULL DEFAULT ''");
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -212,6 +219,12 @@ const DEFAULT_SETTINGS = {
     accepting_orders: true,
     fulfillment: { dine_in: true, takeaway: true, delivery: true },
     public_base_url: '', // để trống = dùng địa chỉ đang truy cập
+    // Hẹn giờ lấy món / giao hàng
+    allow_schedule: true, // cho khách chọn giờ (ngoài "Sớm nhất có thể")
+    takeaway_lead_minutes: 15, // thời gian chuẩn bị món mang về
+    delivery_lead_minutes: 40, // thời gian chuẩn bị + giao hàng
+    schedule_days: 2, // cho hẹn trước tối đa: 1 = hôm nay, 2 = đến ngày mai…
+    delivery_note: 'Phí ship (nếu có) quán sẽ báo lại khi xác nhận đơn.',
   },
   payment: {
     bank_bin: '970436',

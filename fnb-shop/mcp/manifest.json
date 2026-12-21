@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "fnb-shop",
   "display_name": "Quán của tôi – Đặt món F&B",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Quản lý quán qua Claude: đơn hàng, doanh thu, menu còn/hết, giá vốn, ca làm việc.",
   "long_description": "Kết nối Claude Desktop với phần mềm đặt món của quán (bản tự cài trên VPS hoặc máy tính). Hỏi bằng tiếng Việt: \"Hôm nay bán được bao nhiêu?\", \"Đơn nào đang chờ?\", \"Báo hết trân châu\", \"Giá vốn cà phê sữa tăng lên 9.000đ từ hôm nay\", \"Tạo đơn mang về 2 trà sữa size L cho chị Lan 0901234567\". Dùng tài khoản Chủ quán để có đủ chức năng; bật Chỉ xem nếu chỉ muốn tra cứu.",
   "author": {

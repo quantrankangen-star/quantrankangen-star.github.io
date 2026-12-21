@@ -10,7 +10,7 @@ const crypto = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const webpush = require('web-push');
 const { db, getSetting, setSetting } = require('./db');
-const { formatVND } = require('./util');
+const { formatVND, vnParts, addDays } = require('./util');
 
 const bus = new EventEmitter();
 bus.setMaxListeners(0); // mỗi màn hình quản trị / mỗi khách đang xem đơn là 1 listener
@@ -37,24 +37,35 @@ function buildMessage(order, event, baseUrl = '') {
   const store = getSetting('store').name;
   const items = order.items.reduce((n, i) => n + i.qty, 0);
   const where = order.table_no ? `Bàn ${order.table_no}` : FUL[order.fulfillment];
+  const when = order.scheduled_at ? `${order.fulfillment === 'delivery' ? 'Giao' : 'Lấy'} lúc ${whenText(order.scheduled_at)}` : '';
   const head = event === 'payment_reported' ? '💳 Khách báo ĐÃ CHUYỂN KHOẢN' : `🔔 ${s.ring_text || 'Tiểu nhị... tiểu nhị... tiểu nhị!'}`;
   const lines = [
     head,
     `${store} – Đơn #${order.code} · ${where}`,
     `${order.customer_name} · ${order.phone}`,
+    when ? `⏰ ${when}` : '',
+    order.fulfillment === 'delivery' ? `📍 ${[order.address, order.ward].filter(Boolean).join(', ')}${order.address_note ? ` (${order.address_note})` : ''}` : '',
+    order.recipient_name || order.recipient_phone ? `👤 Người nhận: ${[order.recipient_name, order.recipient_phone].filter(Boolean).join(' · ')}` : '',
     ...order.items.map((i) => `• ${i.qty} × ${i.name}${i.options.length ? ` (${i.options.map((o) => o.option_name).join(', ')})` : ''}${i.note ? ` – ${i.note}` : ''}`),
     order.note ? `📝 ${order.note}` : '',
     `Tổng: ${formatVND(order.total)} (${items} món)`,
     baseUrl ? `Xem đơn: ${baseUrl}/admin#/orders` : '',
   ].filter(Boolean);
   const title = event === 'payment_reported' ? `Đơn #${order.code}: khách báo đã CK` : `Tiểu nhị ơi! Đơn mới #${order.code}`;
-  const short = `${where} · ${items} món · ${formatVND(order.total)}`;
+  const short = `${where}${when ? ` · ${when}` : ''} · ${items} món · ${formatVND(order.total)}`;
   // Câu đọc qua điện thoại: lặp "tiểu nhị" 3 lần như yêu cầu
   const speech =
     event === 'payment_reported'
       ? `Tiểu nhị ơi. Đơn ${spell(order.code)} khách báo đã chuyển khoản ${order.total} đồng.`
-      : `Tiểu nhị. Tiểu nhị. Tiểu nhị. ${store} có đơn hàng mới, ${where}, ${items} món, tổng ${order.total} đồng. Vui lòng mở phần mềm để xác nhận.`;
+      : `Tiểu nhị. Tiểu nhị. Tiểu nhị. ${store} có đơn hàng mới, ${where}${when ? `, hẹn ${when.toLowerCase()}` : ''}, ${items} món, tổng ${order.total} đồng. Vui lòng mở phần mềm để xác nhận.`;
   return { title, short, text: lines.join('\n'), speech };
+}
+/** "11:30 hôm nay" / "08:00 ngày mai" / "08:00 25/12" theo giờ VN */
+function whenText(iso) {
+  const p = vnParts(new Date(iso));
+  const today = vnParts().date;
+  const day = p.date === today ? 'hôm nay' : p.date === addDays(today, 1) ? 'ngày mai' : p.date.slice(8, 10) + '/' + p.date.slice(5, 7);
+  return `${p.time} ${day}`;
 }
 const spell = (code) => code.split('').join(' ');
 
@@ -316,4 +327,4 @@ async function testChannel(channel, admin) {
   throw new Error('Kênh không hợp lệ');
 }
 
-module.exports = { bus, emitOrderStatus, notifyOrder, testChannel, vapidKeys, buildMessage, stringeeJwt, toIntl, log };
+module.exports = { bus, emitOrderStatus, whenText, notifyOrder, testChannel, vapidKeys, buildMessage, stringeeJwt, toIntl, log };

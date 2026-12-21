@@ -161,3 +161,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .93rem; }
 .channel-card h3 { font-size: 1rem; }
 .guide { font-size: .86rem; color: var(--ink-2); background: #f8f9fb; border-radius: 10px; padding: 10px 12px; }
 .guide ol { margin: 4px 0 0; padding-left: 18px; }
+
+/* Hẹn giờ & giao hàng trên thẻ đơn */
+.when-badge { display: inline-block; align-self: flex-start; padding: 4px 10px; border-radius: 999px; font-size: .85rem; background: #eef2ff; color: #3730a3; }
+.when-badge.soon { background: #fef3c7; color: #92400e; animation: pulse-soft 1.6s ease-in-out infinite; }
+.when-badge.late { background: #fee2e2; color: #b91c1c; font-weight: 600; }
+@keyframes pulse-soft { 50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, .25); } }
+.ship-box { font-size: .88rem; line-height: 1.55; padding: 10px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; }
+.ship-box a { color: inherit; }

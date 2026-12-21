@@ -24,6 +24,12 @@ function publicStore() {
     notice: s.notice,
     accepting_orders: s.accepting_orders !== false,
     fulfillment: s.fulfillment,
+    allow_schedule: s.allow_schedule !== false,
+    takeaway_lead_minutes: Number(s.takeaway_lead_minutes) || 0,
+    delivery_lead_minutes: Number(s.delivery_lead_minutes) || 0,
+    schedule_days: Math.max(1, Number(s.schedule_days) || 1),
+    delivery_note: s.delivery_note || '',
+    server_time: new Date().toISOString(), // để tính giờ hẹn đúng dù đồng hồ điện thoại lệch
   };
 }
 
@@ -61,9 +67,15 @@ router.post('/orders', rateLimit, (req, res) => {
     phone: b.phone,
     fulfillment: b.fulfillment,
     address: b.address,
+    ward: b.ward,
+    address_note: b.address_note,
+    geo: b.geo,
+    recipient_name: b.recipient_name,
+    recipient_phone: b.recipient_phone,
+    scheduled_at: b.scheduled_at,
     note: b.note,
     table_no: b.table_no,
-    source: b.source,
+    source: b.source === 'qr' ? 'qr' : 'link', // khách không được tự gắn nguồn "tại quầy"
     items: (Array.isArray(b.items) ? b.items : []).map((i) => ({
       product_id: i.product_id,
       qty: i.qty,
@@ -93,6 +105,12 @@ function publicOrder(o) {
     customer_name: o.customer_name,
     phone: maskPhone(o.phone),
     address: o.address,
+    ward: o.ward,
+    full_address: o.full_address,
+    address_note: o.address_note,
+    recipient_name: o.recipient_name,
+    recipient_phone: o.recipient_phone ? maskPhone(o.recipient_phone) : '',
+    scheduled_at: o.scheduled_at,
     note: o.note,
     subtotal: o.subtotal,
     total: o.total,

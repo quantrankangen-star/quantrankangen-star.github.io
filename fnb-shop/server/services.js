@@ -1,7 +1,7 @@
 'use strict';
 /** Nghiệp vụ dùng chung: menu, tính giá đơn ở server, ca làm việc, báo cáo. */
 const { db, getSetting, transaction, makeCostResolver } = require('./db');
-const { vnParts, hhmmToMinutes, randomCode, HttpError, toInt, addDays } = require('./util');
+const { vnParts, hhmmToMinutes, randomCode, HttpError, toInt, addDays, parseOpeningHours, withinHours } = require('./util');
 
 const STATUS_LABELS = {
   new: 'Mới',
@@ -189,6 +189,37 @@ function generateOrderCode() {
   throw new Error('Không sinh được mã đơn');
 }
 
+/**
+ * Kiểm tra giờ hẹn lấy món / giao hàng. Trả về ISO string hoặc null (= sớm nhất có thể).
+ * Quầy (admin) được hẹn tự do, chỉ không được ở quá khứ.
+ */
+function resolveSchedule(value, fulfillment, store, now, byAdmin) {
+  if (!value || fulfillment === 'dine_in') return null;
+  const t = new Date(value);
+  if (Number.isNaN(t.getTime())) throw new HttpError(400, 'Giờ hẹn không hợp lệ');
+  if (byAdmin) {
+    if (t.getTime() < now.getTime() - 10 * 60000) throw new HttpError(400, 'Giờ hẹn đã qua');
+    return t.toISOString();
+  }
+  if (store.allow_schedule === false) throw new HttpError(400, 'Cửa hàng chưa nhận đặt hẹn giờ');
+  const lead = Number(fulfillment === 'delivery' ? store.delivery_lead_minutes : store.takeaway_lead_minutes) || 0;
+  const earliest = now.getTime() + (lead - 5) * 60000; // cho phép lệch 5 phút do khách điền form chậm
+  if (t.getTime() < earliest) {
+    throw new HttpError(400, `Giờ hẹn quá sớm. Sớm nhất khoảng ${vnParts(new Date(now.getTime() + lead * 60000)).time}`);
+  }
+  const days = Math.max(1, Number(store.schedule_days) || 1);
+  const lastDay = addDays(vnParts(now).date, days - 1);
+  if (vnParts(t).date > lastDay) throw new HttpError(400, `Chỉ nhận hẹn trước tối đa ${days} ngày`);
+  if (!withinHours(parseOpeningHours(store.opening_hours), vnParts(t).minutes))
+    throw new HttpError(400, `Giờ hẹn ngoài giờ mở cửa (${store.opening_hours})`);
+  return t.toISOString();
+}
+
+/** Địa chỉ giao đầy đủ để hiển thị / gửi shipper */
+function fullAddress(o) {
+  return o.fulfillment === 'delivery' ? [o.address, o.ward].filter(Boolean).join(', ') : '';
+}
+
 /** Tạo đơn. `at` cho phép seed dữ liệu quá khứ. */
 function createOrder(input, { at = new Date(), shift = null, status = 'new', payment_status = 'unpaid' } = {}) {
   const store = getSetting('store');
@@ -202,6 +233,19 @@ function createOrder(input, { at = new Date(), shift = null, status = 'new', pay
   if (store.fulfillment && store.fulfillment[fulfillment] === false)
     throw new HttpError(400, 'Cửa hàng chưa hỗ trợ hình thức nhận này');
   if (fulfillment === 'delivery' && address.length < 5) throw new HttpError(400, 'Vui lòng nhập địa chỉ giao hàng');
+  const scheduled_at = resolveSchedule(input.scheduled_at, fulfillment, store, at, input.source === 'admin');
+  const delivery = fulfillment === 'delivery';
+  const recipient_phone = delivery ? String(input.recipient_phone || '').replace(/[^\d+]/g, '').slice(0, 15) : '';
+  if (recipient_phone && !/^(\+?84|0)\d{8,10}$/.test(recipient_phone)) throw new HttpError(400, 'Số điện thoại người nhận không hợp lệ');
+  const geo = delivery && /^-?\d{1,2}\.\d{3,8},-?\d{1,3}\.\d{3,8}$/.test(String(input.geo || '')) ? String(input.geo) : '';
+  const extra = {
+    scheduled_at,
+    ward: delivery ? String(input.ward || '').trim().slice(0, 80) : '',
+    address_note: delivery ? String(input.address_note || '').trim().slice(0, 200) : '',
+    geo,
+    recipient_name: delivery ? String(input.recipient_name || '').trim().slice(0, 80) : '',
+    recipient_phone,
+  };
 
   const { lines, subtotal, total } = priceCart(input.items);
   const { date } = vnParts(at);
@@ -238,6 +282,9 @@ function createOrder(input, { at = new Date(), shift = null, status = 'new', pay
         nowIso
       );
     const orderId = Number(r.lastInsertRowid);
+    db.prepare(
+      'UPDATE orders SET scheduled_at = ?, ward = ?, address_note = ?, geo = ?, recipient_name = ?, recipient_phone = ? WHERE id = ?'
+    ).run(extra.scheduled_at, extra.ward, extra.address_note, extra.geo, extra.recipient_name, extra.recipient_phone, orderId);
     const itemStmt = db.prepare(
       `INSERT INTO order_items (order_id, product_id, name, unit_price, options_price, qty, line_total, note)
        VALUES (?,?,?,?,?,?,?,?)`
@@ -293,6 +340,7 @@ function hydrateOrders(orders) {
     o.status_label = STATUS_LABELS[o.status];
     o.payment_label = PAYMENT_LABELS[o.payment_status];
     o.fulfillment_label = FULFILLMENT_LABELS[o.fulfillment];
+    o.full_address = fullAddress(o);
   }
   return orders;
 }
@@ -419,6 +467,8 @@ function buildReport({ from, to, groupBy = 'day', shiftName = '', shiftId = null
 
 module.exports = {
   STATUS_LABELS,
+  fullAddress,
+  resolveSchedule,
   PAYMENT_LABELS,
   FULFILLMENT_LABELS,
   REVENUE_STATUSES,

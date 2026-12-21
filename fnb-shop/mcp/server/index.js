@@ -14,7 +14,7 @@
  *   FNB_READ_ONLY=1  Chỉ cho xem, ẩn mọi công cụ thay đổi dữ liệu
  */
 
-const SERVER_INFO = { name: 'fnb-shop', title: 'Quán của tôi (đặt món)', version: '1.0.0' };
+const SERVER_INFO = { name: 'fnb-shop', title: 'Quán của tôi (đặt món)', version: '1.1.0' };
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 const BASE = String(process.env.FNB_URL || 'http://localhost:3000').trim().replace(/\/+$/, '');
@@ -107,6 +107,17 @@ function ambiguous(q, kind, list, nameOf) {
       .map((x) => `${nameOf(x)} (#${x.id})`)
       .join(', ')}. Hãy nói rõ tên hoặc dùng mã #ID.`
   );
+}
+
+/** "2026-12-24 11:30" (giờ VN) → ISO; đã là ISO có múi giờ thì giữ nguyên */
+function parseVnDateTime(v) {
+  const t = String(v || '').trim();
+  if (!t) return null;
+  const m = t.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})$/);
+  if (m) return new Date(Date.parse(`${m[1]}T${m[2].padStart(2, '0')}:${m[3]}:00Z`) - 7 * 3600 * 1000).toISOString();
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) throw new ToolError(`Giờ hẹn "${t}" không hợp lệ, dùng dạng YYYY-MM-DD HH:mm`);
+  return d.toISOString();
 }
 
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
@@ -204,7 +215,9 @@ function fmtItem(it) {
 function fmtOrderLine(o) {
   const where = o.fulfillment === 'dine_in' && o.table_no ? `Bàn ${o.table_no}` : FULFILL[o.fulfillment];
   const items = (o.items || []).map((it) => `${it.qty}×${it.name}`).join(', ');
-  return `• ${o.code} | ${vnTime(o.created_at)} | ${STATUS[o.status]} | ${PAYMENT[o.payment_status]} | ${where} | ${o.customer_name} | ${money(o.total)} | ${items}`;
+  const when = o.fulfillment !== 'dine_in' && o.scheduled_at ? ` | ⏰ hẹn ${vnTime(o.scheduled_at)}` : '';
+  const addr = o.fulfillment === 'delivery' ? ` | 📍 ${o.full_address || o.address}` : '';
+  return `• ${o.code} | ${vnTime(o.created_at)} | ${STATUS[o.status]} | ${PAYMENT[o.payment_status]} | ${where} | ${o.customer_name} | ${money(o.total)} | ${items}${when}${addr}`;
 }
 
 function fmtOrderFull(o) {
@@ -212,8 +225,14 @@ function fmtOrderFull(o) {
     `Đơn ${o.code} (#${o.id}) – ${STATUS[o.status]} – ${PAYMENT[o.payment_status]}`,
     `Đặt lúc: ${vnTime(o.created_at)} · Ca: ${o.shift_name || '—'} · Nguồn: ${o.source}`,
     `Khách: ${o.customer_name} · ĐT: ${o.phone}`,
-    `Nhận: ${FULFILL[o.fulfillment]}${o.table_no ? ` · Bàn ${o.table_no}` : ''}${o.address ? ` · Địa chỉ: ${o.address}` : ''}`,
+    `Nhận: ${FULFILL[o.fulfillment]}${o.table_no ? ` · Bàn ${o.table_no}` : ''}`,
   ];
+  if (o.fulfillment !== 'dine_in') lines.push(`Thời gian ${o.fulfillment === 'delivery' ? 'giao' : 'lấy'}: ${o.scheduled_at ? vnTime(o.scheduled_at) : 'sớm nhất có thể'}`);
+  if (o.fulfillment === 'delivery') {
+    lines.push(`Giao đến: ${o.full_address || o.address}${o.address_note ? ` (${o.address_note})` : ''}${o.geo ? ` · GPS https://maps.google.com/?q=${o.geo}` : ''}`);
+    if (o.recipient_name || o.recipient_phone) lines.push(`Người nhận: ${[o.recipient_name, o.recipient_phone].filter(Boolean).join(' · ')}`);
+    lines.push(o.payment_status === 'paid' ? 'Shipper: đã thanh toán, không thu tiền' : `Shipper thu hộ (COD): ${money(o.total)}`);
+  }
   if (o.note) lines.push(`Ghi chú đơn: ${o.note}`);
   lines.push('Món:');
   for (const it of o.items || []) lines.push(`  - ${fmtItem(it)}`);
@@ -513,14 +532,19 @@ tool(
 tool(
   'create_order',
   'Tạo đơn tại quầy',
-  'Tạo đơn hộ khách (gọi điện / tại quầy). Giá do server tính. Tùy chọn ghi theo tên, vd ["Size L", "Ít đá", "Trân châu"]; nhóm bắt buộc chưa chọn sẽ lấy lựa chọn mặc định.',
+  'Tạo đơn hộ khách (gọi điện / tại quầy), kể cả đơn mang về hẹn giờ hoặc giao hàng tận nơi. Giá do server tính. Tùy chọn ghi theo tên, vd ["Size L", "Ít đá", "Trân châu"]; nhóm bắt buộc chưa chọn sẽ lấy lựa chọn mặc định.',
   obj(
     {
       customer_name: S.str('Tên khách'),
       phone: S.str('Số điện thoại khách'),
       fulfillment: S.str('Hình thức nhận', { enum: Object.keys(FULFILL) }),
       table_no: S.str('Số bàn (nếu tại quán)'),
-      address: S.str('Địa chỉ (bắt buộc nếu giao hàng)'),
+      address: S.str('Số nhà, tên đường (bắt buộc nếu giao hàng)'),
+      ward: S.str('Phường / Xã'),
+      address_note: S.str('Hướng dẫn cho shipper: tòa nhà, tầng, cổng...'),
+      recipient_name: S.str('Tên người nhận nếu khác người đặt'),
+      recipient_phone: S.str('SĐT người nhận nếu khác người đặt'),
+      scheduled_at: S.str('Giờ hẹn lấy/giao theo giờ Việt Nam, dạng "YYYY-MM-DD HH:mm". Bỏ trống = sớm nhất'),
       note: S.str('Ghi chú đơn'),
       items: {
         type: 'array',
@@ -571,6 +595,11 @@ tool(
       fulfillment: a.fulfillment,
       table_no: a.table_no || '',
       address: a.address || '',
+      ward: a.ward || '',
+      address_note: a.address_note || '',
+      recipient_name: a.recipient_name || '',
+      recipient_phone: a.recipient_phone || '',
+      scheduled_at: parseVnDateTime(a.scheduled_at),
       note: a.note || '',
       items,
     });

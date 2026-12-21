@@ -110,6 +110,22 @@ const toMoney = (v) => {
   const n = Math.round(Number(String(v ?? '').replace(/[^\d.-]/g, '')));
   return Number.isFinite(n) && n >= 0 ? n : 0;
 };
+/** "07:00 - 22:00" → { open: 420, close: 1320 } (phút trong ngày); close < open = mở qua đêm. Không đọc được → null */
+function parseOpeningHours(text) {
+  const m = String(text || '').match(/(\d{1,2})[:hg.](\d{2})?\s*[-–—~đến]+\s*(\d{1,2})[:hg.](\d{2})?/i);
+  if (!m) return null;
+  const open = Number(m[1]) * 60 + Number(m[2] || 0);
+  let close = Number(m[3]) * 60 + Number(m[4] || 0);
+  if (open > 24 * 60 || close > 24 * 60) return null;
+  if (close === 0) close = 24 * 60;
+  return { open, close };
+}
+/** Phút trong ngày (giờ VN) có nằm trong giờ mở cửa không */
+function withinHours(hours, minutes) {
+  if (!hours) return true;
+  return hours.close > hours.open ? minutes >= hours.open && minutes <= hours.close : minutes >= hours.open || minutes <= hours.close;
+}
+
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 
 module.exports = {
@@ -129,4 +145,6 @@ module.exports = {
   toInt,
   toMoney,
   isDate,
+  parseOpeningHours,
+  withinHours,
 };

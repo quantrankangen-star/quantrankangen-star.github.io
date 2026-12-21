@@ -274,6 +274,71 @@ test('Ca làm việc: mở ca → đơn mới gắn vào ca → đóng ca', asyn
   assert.equal(closed.data.summary.revenue, flan.price);
 });
 
+test('Mang về / giao hàng: hẹn giờ, địa chỉ chi tiết, người nhận, vị trí GPS', async () => {
+  const st = (await call('GET', '/api/admin/settings')).data.store;
+  await call('PUT', '/api/admin/settings/store', { ...st, opening_hours: '00:00 - 23:59', takeaway_lead_minutes: 15, delivery_lead_minutes: 40, schedule_days: 2, allow_schedule: true });
+  const pub = (await call('GET', '/api/store', undefined, false)).data;
+  assert.equal(pub.delivery_lead_minutes, 40);
+  assert.ok(pub.server_time);
+  const m = await menu();
+  const flan = m.products.find((x) => x.name === 'Bánh flan');
+  const items = [{ product_id: flan.id, qty: 1, option_ids: [] }];
+  const base = { customer_name: 'Chị Hoa', phone: '0912345678', items };
+  const inMin = (n) => new Date(Date.now() + n * 60000).toISOString();
+
+  // Quá sớm so với thời gian chuẩn bị
+  let r = await call('POST', '/api/orders', { ...base, fulfillment: 'delivery', address: '12 Lê Lợi', scheduled_at: inMin(10) }, false);
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /quá sớm/);
+  // Quá xa (chỉ nhận đến ngày mai)
+  r = await call('POST', '/api/orders', { ...base, fulfillment: 'takeaway', scheduled_at: inMin(3 * 24 * 60) }, false);
+  assert.equal(r.status, 400);
+  // SĐT người nhận sai
+  r = await call('POST', '/api/orders', { ...base, fulfillment: 'delivery', address: '12 Lê Lợi', recipient_phone: '123' }, false);
+  assert.equal(r.status, 400);
+
+  // Hợp lệ
+  const when = inMin(90);
+  r = await call('POST', '/api/orders', {
+    ...base, fulfillment: 'delivery', address: '12 Lê Lợi', ward: 'Phường Bến Thành', address_note: 'Tòa A, tầng 5',
+    geo: '10.772100,106.698300', recipient_name: 'Anh Minh', recipient_phone: '0987 654 321', scheduled_at: when,
+  }, false);
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const o = r.data;
+  assert.equal(o.full_address, '12 Lê Lợi, Phường Bến Thành');
+  assert.equal(o.scheduled_at, when);
+  assert.equal(o.recipient_phone, '098****321');
+  // Trang khách: thấy địa chỉ, giờ hẹn; SĐT người nhận được che bớt
+  const pubOrder = (await call('GET', `/api/orders/${o.code}`, undefined, false)).data;
+  assert.equal(pubOrder.full_address, '12 Lê Lợi, Phường Bến Thành');
+  assert.equal(pubOrder.scheduled_at, when);
+  assert.match(pubOrder.recipient_phone, /\*/);
+  // Quản trị: thấy đủ, kể cả GPS
+  const adm = (await call('GET', '/api/admin/orders?q=' + o.code)).data.orders[0];
+  assert.equal(adm.geo, '10.772100,106.698300');
+  assert.equal(adm.address_note, 'Tòa A, tầng 5');
+  assert.equal(adm.recipient_phone, '0987654321');
+  // GPS sai định dạng bị bỏ qua; đơn tại quán không lưu giờ hẹn / địa chỉ
+  r = await call('POST', '/api/orders', { ...base, fulfillment: 'dine_in', table_no: '2', scheduled_at: when, address: 'x', geo: 'abc' }, false);
+  assert.equal(r.data.scheduled_at, null);
+  assert.equal(r.data.full_address, '');
+  // Ngoài giờ mở cửa
+  await call('PUT', '/api/admin/settings/store', { ...st, opening_hours: '03:00 - 03:30' });
+  const vnNow = new Date(Date.now() + 7 * 3600e3);
+  const tomorrow10 = new Date(Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate() + 1, 10 - 7, 0)).toISOString();
+  r = await call('POST', '/api/orders', { ...base, fulfillment: 'takeaway', scheduled_at: tomorrow10 }, false);
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /ngoài giờ mở cửa/);
+  // Tắt hẹn giờ
+  await call('PUT', '/api/admin/settings/store', { ...st, allow_schedule: false });
+  r = await call('POST', '/api/orders', { ...base, fulfillment: 'takeaway', scheduled_at: inMin(120) }, false);
+  assert.equal(r.status, 400);
+  // Quầy vẫn được hẹn tự do
+  r = await call('POST', '/api/admin/orders', { ...base, fulfillment: 'takeaway', scheduled_at: inMin(5) });
+  assert.equal(r.status, 201);
+  await call('PUT', '/api/admin/settings/store', st);
+});
+
 test('Trang theo dõi đơn của khách nhận trạng thái mới tức thì (SSE)', async () => {
   const m = await menu();
   const flan = m.products.find((x) => x.name === 'Bánh flan');

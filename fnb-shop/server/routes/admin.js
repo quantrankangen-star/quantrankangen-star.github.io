@@ -94,7 +94,7 @@ router.get('/me', (req, res) => {
   const n = getSetting('notify');
   res.json({
     ...publicUser(req.admin),
-    store: { name: store.name, logo: store.logo, phone: store.phone, public_base_url: store.public_base_url },
+    store: { name: store.name, logo: store.logo, phone: store.phone, address: store.address, public_base_url: store.public_base_url },
     ring: { text: n.ring_text, audio: n.ring_audio, repeat_seconds: n.ring_repeat_seconds },
     channels: { zalo: !!n.zalo.enabled, telegram: !!n.telegram.enabled, call: !!n.call.enabled },
     vapid_public_key: vapidKeys().publicKey,
@@ -240,6 +240,11 @@ router.put('/settings/store', (req, res) => {
       delivery: b.fulfillment?.delivery !== false,
     },
     public_base_url: str(b.public_base_url, 200).replace(/\/+$/, ''),
+    allow_schedule: b.allow_schedule !== undefined ? b.allow_schedule !== false : old.allow_schedule !== false,
+    takeaway_lead_minutes: b.takeaway_lead_minutes !== undefined ? Math.min(600, Math.max(0, toInt(b.takeaway_lead_minutes, 15))) : old.takeaway_lead_minutes,
+    delivery_lead_minutes: b.delivery_lead_minutes !== undefined ? Math.min(600, Math.max(0, toInt(b.delivery_lead_minutes, 40))) : old.delivery_lead_minutes,
+    schedule_days: b.schedule_days !== undefined ? Math.min(14, Math.max(1, toInt(b.schedule_days, 2))) : old.schedule_days,
+    delivery_note: b.delivery_note !== undefined ? str(b.delivery_note, 200) : old.delivery_note,
   };
   setSetting('store', next);
   if (old.logo !== next.logo) removeUploadIfUnused(old.logo);

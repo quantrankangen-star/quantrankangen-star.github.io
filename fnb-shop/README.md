@@ -132,6 +132,8 @@ Xem chi tiết: [CLAUDE-DESKTOP.md](CLAUDE-DESKTOP.md). Mã nguồn tiện ích 
 | Nhập giá vốn nhanh dạng bảng, theo **ngày** hoặc **tháng**, xem lịch sử | **Giá vốn** |
 | Báo cáo theo ngày / tháng / ca, biểu đồ, xuất CSV (mở bằng Excel) | **Báo cáo** |
 | Chuông "Tiểu nhị" qua app / Zalo / gọi điện / Telegram, ghi âm giọng chuông | **Chuông báo đơn** |
+| Đơn mang về / giao hàng: giờ hẹn, địa chỉ, **Chỉ đường**, **Sao chép thông tin ship** gửi shipper (kèm tiền thu hộ) | **Đơn hàng** |
+| Thời gian chuẩn bị, cho/không cho hẹn giờ, lưu ý phí ship | **Cài đặt → Thông tin cửa hàng** |
 | Tài khoản nhân viên & phân quyền | **Nhân viên** |
 
 **Tham số link menu**: `/?table=5&source=qr` → khách ngồi bàn 5, quét QR tại quán; `/?source=link` → khách đặt qua link gửi. Nguồn đơn hiển thị trên từng đơn.

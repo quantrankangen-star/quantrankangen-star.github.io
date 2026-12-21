@@ -390,6 +390,11 @@
       const act = b.dataset.act;
       if (act === 'detail') return orderDetail(id);
       if (act === 'print') return printOrder(id);
+      if (act === 'shipcopy' || act === 'shipshare') {
+        const text = shipText(await api(`/orders/${id}`));
+        if (act === 'shipshare') return navigator.share({ title: 'Đơn giao hàng', text }).catch(() => {});
+        return copyText(text, 'Đã sao chép thông tin ship – dán vào Zalo / app giao hàng');
+      }
       let body;
       if (act === 'status') body = { status: b.dataset.to };
       if (act === 'paid') body = { payment_status: 'paid' };
@@ -423,6 +428,70 @@
     S.viewTimers.push(setInterval(() => S.refreshOrders(true), 15000));
   }
 
+  // ---------- Hẹn giờ & giao hàng ----------
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const vnWall = (ms) => new Date(ms + 7 * 3600 * 1000);
+  function whenText(iso) {
+    const t = vnWall(Date.parse(iso));
+    const key = (w) => w.toISOString().slice(0, 10);
+    const today = key(vnWall(Date.now()));
+    const tomorrow = key(vnWall(Date.now() + 86400000));
+    const day = key(t) === today ? 'hôm nay' : key(t) === tomorrow ? 'ngày mai' : `${pad2(t.getUTCDate())}/${pad2(t.getUTCMonth() + 1)}`;
+    return `${pad2(t.getUTCHours())}:${pad2(t.getUTCMinutes())} ${day}`;
+  }
+  /** Còn bao nhiêu phút tới giờ hẹn (âm = trễ) */
+  const minutesLeft = (iso) => Math.round((Date.parse(iso) - Date.now()) / 60000);
+  const fullAddr = (o) => o.full_address || [o.address, o.ward].filter(Boolean).join(', ');
+  const mapsPlace = (o) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.geo || fullAddr(o))}`;
+  const mapsRoute = (o) =>
+    `https://www.google.com/maps/dir/?api=1${S.store?.address ? `&origin=${encodeURIComponent(S.store.address)}` : ''}&destination=${encodeURIComponent(o.geo || fullAddr(o))}&travelmode=driving`;
+  const codAmount = (o) => (o.payment_status === 'paid' ? 0 : o.total);
+
+  function whenBadge(o) {
+    if (o.fulfillment === 'dine_in') return '';
+    const verb = o.fulfillment === 'delivery' ? 'Giao' : 'Khách lấy';
+    if (!o.scheduled_at) return `<span class="when-badge">⚡ ${verb} sớm nhất</span>`;
+    const left = minutesLeft(o.scheduled_at);
+    const active = !['completed', 'cancelled'].includes(o.status);
+    const cls = active && left <= 30 ? (left < 0 ? 'late' : 'soon') : '';
+    const extra = active ? (left < 0 ? ` · trễ ${-left} phút` : left <= 120 ? ` · còn ${left} phút` : '') : '';
+    return `<span class="when-badge ${cls}">⏰ ${verb} lúc <b>${esc(whenText(o.scheduled_at))}</b>${extra}</span>`;
+  }
+
+  function shipBlock(o, withActions = true) {
+    if (o.fulfillment !== 'delivery') return '';
+    const cod = codAmount(o);
+    return `<div class="ship-box">
+      <div>📍 <b>${esc(fullAddr(o))}</b>${o.geo ? ' <span class="badge ok" title="Khách đã gắn vị trí GPS">GPS</span>' : ''}</div>
+      ${o.address_note ? `<div>📝 ${esc(o.address_note)}</div>` : ''}
+      ${o.recipient_name || o.recipient_phone ? `<div>👤 Người nhận: <b>${esc(o.recipient_name || o.customer_name)}</b>${o.recipient_phone ? ` · <a href="tel:${esc(o.recipient_phone)}">${esc(o.recipient_phone)}</a>` : ''}</div>` : ''}
+      <div>💵 ${cod ? `Thu hộ (COD): <b>${vnd(cod)}</b>` : '<b>Đã thanh toán</b> – shipper không thu tiền'}</div>
+      ${withActions ? `<div class="row wrap" style="gap:6px;margin-top:6px">
+        <a class="btn btn-sm" href="${mapsRoute(o)}" target="_blank" rel="noopener">🗺️ Chỉ đường</a>
+        <button class="btn btn-sm" data-act="shipcopy">📋 Sao chép thông tin ship</button>
+        ${navigator.share ? '<button class="btn btn-sm" data-act="shipshare">📤 Gửi shipper</button>' : ''}
+      </div>` : ''}
+    </div>`;
+  }
+
+  /** Nội dung gửi shipper / dán vào app giao hàng */
+  function shipText(o) {
+    const st = S.store || {};
+    const cod = codAmount(o);
+    const items = o.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
+    return [
+      `🛵 ĐƠN GIAO #${o.code} – ${st.name || ''}`,
+      `📦 Lấy hàng: ${[st.name, st.address, st.phone].filter(Boolean).join(' – ')}`,
+      `📍 Giao đến: ${fullAddr(o)}`,
+      o.address_note ? `📝 Ghi chú: ${o.address_note}` : '',
+      o.geo ? `🗺️ Vị trí khách: https://maps.google.com/?q=${o.geo}` : `🗺️ Bản đồ: ${mapsPlace(o)}`,
+      `👤 Người nhận: ${o.recipient_name || o.customer_name} – ${o.recipient_phone || o.phone}`,
+      `⏰ Giờ giao: ${o.scheduled_at ? whenText(o.scheduled_at) : 'Sớm nhất có thể'}`,
+      `🍱 Hàng: ${items}`,
+      cod ? `💵 THU HỘ (COD): ${vnd(cod)}` : '💵 Đã thanh toán – KHÔNG thu tiền khách',
+    ].filter(Boolean).join('\n');
+  }
+
   function orderCard(o, flash) {
     const st = STATUS[o.status];
     const [payL, payC] = PAY[o.payment_status];
@@ -433,7 +502,9 @@
         <span class="row" style="gap:6px"><span class="badge ${st.cls}">${st.label}</span><span class="badge ${payC}">${payL}</span></span>
       </div>
       <div class="small"><b>${FUL[o.fulfillment]}</b>${o.table_no ? ` · <b>Bàn ${esc(o.table_no)}</b>` : ''} · ${fmtDateTime(o.created_at)} · ${esc(o.shift_name)}${o.source === 'qr' ? ' · QR' : o.source === 'admin' ? ' · Tại quầy' : ' · Link'}</div>
-      <div class="small">👤 <b>${esc(o.customer_name)}</b> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.address ? `<br>📍 ${esc(o.address)}` : ''}</div>
+      <div class="small">👤 <b>${esc(o.customer_name)}</b> · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div>
+      ${whenBadge(o)}
+      ${shipBlock(o)}
       <div class="order-items">
         ${o.items.map((i) => `<div class="it"><div class="row between"><b>${i.qty} × ${esc(i.name)}</b><span>${vnd(i.line_total)}</span></div>
           ${i.options.map((op) => `<div class="op">+ ${esc(op.group_name)}: ${esc(op.option_name)}${op.price ? ` (${vnd(op.price)})` : ''}</div>`).join('')}
@@ -462,7 +533,10 @@
       body: `<div class="stack">
         <div class="row wrap"><span class="badge ${STATUS[o.status].cls}">${STATUS[o.status].label}</span><span class="badge ${PAY[o.payment_status][1]}">${PAY[o.payment_status][0]}</span></div>
         <div>${FUL[o.fulfillment]}${o.table_no ? ` · Bàn ${esc(o.table_no)}` : ''} · Ca: ${esc(o.shift_name)} · Ngày ${o.business_date}</div>
-        <div>👤 ${esc(o.customer_name)} · ${esc(o.phone)}${o.address ? ` · 📍 ${esc(o.address)}` : ''}</div>
+        <div>👤 ${esc(o.customer_name)} · ${esc(o.phone)}</div>
+        ${whenBadge(o)}
+        ${shipBlock(o, false)}
+        ${o.fulfillment === 'delivery' ? `<div class="row wrap" style="gap:6px"><a class="btn btn-sm" href="${mapsRoute(o)}" target="_blank" rel="noopener">🗺️ Chỉ đường từ quán</a><button class="btn btn-sm" id="d-shipcopy">📋 Sao chép thông tin ship</button></div>` : ''}
         <div class="order-items">${o.items.map((i) => `<div class="it"><div class="row between"><b>${i.qty} × ${esc(i.name)}</b><span>${vnd(i.line_total)}</span></div>
           <div class="op">Giá món ${vnd(i.unit_price)} + phụ kiện ${vnd(i.options_price)} = ${vnd(i.unit_price + i.options_price)} / phần</div>
           ${i.options.map((op) => `<div class="op">+ ${esc(op.group_name)}: ${esc(op.option_name)} (${vnd(op.price)})</div>`).join('')}
@@ -474,6 +548,7 @@
         <div class="small muted">Link khách xem đơn: <a href="/#/order/${o.code}" target="_blank">/#/order/${o.code}</a></div>
       </div>`,
     });
+    document.getElementById('d-shipcopy')?.addEventListener('click', () => copyText(shipText(o), 'Đã sao chép thông tin ship'));
   }
 
   async function printOrder(id) {
@@ -483,7 +558,9 @@
     w.document.write(`<html><head><title>${o.code}</title><style>body{font:14px monospace;padding:8px;width:280px}h2,p{margin:4px 0}hr{border:0;border-top:1px dashed #000}.r{display:flex;justify-content:space-between}</style></head><body>
       <h2 style="text-align:center">${esc(S.store.name)}</h2><p style="text-align:center">${esc(S.store.phone)}</p><hr>
       <p><b>#${o.code}</b> ${fmtDateTime(o.created_at)}</p><p>${FUL[o.fulfillment]}${o.table_no ? ` - Bàn ${esc(o.table_no)}` : ''}</p>
-      <p>${esc(o.customer_name)} - ${esc(o.phone)}</p>${o.address ? `<p>${esc(o.address)}</p>` : ''}<hr>
+      <p>${esc(o.customer_name)} - ${esc(o.phone)}</p>
+      ${o.scheduled_at ? `<p><b>${o.fulfillment === 'delivery' ? 'GIAO' : 'LẤY'} LÚC: ${esc(whenText(o.scheduled_at))}</b></p>` : ''}
+      ${o.fulfillment === 'delivery' ? `<p><b>Giao đến:</b> ${esc(fullAddr(o))}</p>${o.address_note ? `<p>(${esc(o.address_note)})</p>` : ''}${o.recipient_name || o.recipient_phone ? `<p>Người nhận: ${esc(o.recipient_name || o.customer_name)} ${esc(o.recipient_phone)}</p>` : ''}<p><b>${codAmount(o) ? `THU HỘ: ${vnd(codAmount(o))}` : 'ĐÃ THANH TOÁN'}</b></p>` : ''}<hr>
       ${o.items.map((i) => `<div class="r"><b>${i.qty}x ${esc(i.name)}</b><span>${vnd(i.line_total)}</span></div>${i.options.map((op) => `<div>&nbsp; + ${esc(op.option_name)}</div>`).join('')}${i.note ? `<div>&nbsp; * ${esc(i.note)}</div>` : ''}`).join('')}
       <hr>${o.note ? `<p>Ghi chú: ${esc(o.note)}</p><hr>` : ''}<div class="r"><b>TỔNG</b><b>${vnd(o.total)}</b></div><p>${PAY[o.payment_status][0]}</p>
       <script>window.onload=()=>{window.print();}<\/script></body></html>`);
@@ -510,7 +587,10 @@
           <div class="row"><label class="field grow"><span>Tên khách</span><input class="input" name="customer_name" value="Khách tại quầy"></label>
           <label class="field grow"><span>SĐT</span><input class="input" name="phone" value="0900000000"></label></div>
           <div class="row"><label class="field grow"><span>Bàn</span><input class="input" name="table_no"></label>
-          <label class="field grow"><span>Địa chỉ (nếu giao)</span><input class="input" name="address"></label></div>
+          <label class="field grow"><span>Hẹn giờ lấy / giao (bỏ trống = sớm nhất)</span><input class="input" type="datetime-local" name="scheduled"></label></div>
+          <div class="row"><label class="field grow"><span>Địa chỉ (nếu giao)</span><input class="input" name="address" placeholder="Số nhà, đường"></label>
+          <label class="field grow"><span>Phường / Xã</span><input class="input" name="ward"></label></div>
+          <label class="field"><span>Hướng dẫn cho shipper</span><input class="input" name="address_note" placeholder="Tòa nhà, tầng, cổng..."></label>
           <label class="check"><input type="checkbox" name="paid" checked> Đã thu tiền mặt</label>
         </form></div>`,
       foot: '<button class="btn" data-close>Đóng</button><button class="btn btn-primary" id="co-save">Tạo đơn</button>',
@@ -539,7 +619,15 @@
     m.querySelector('#co-save').addEventListener('click', safe(async () => {
       const f = m.querySelector('#co-form');
       if (!cart.length) return toast('Chưa có món', 'error');
-      const o = await api('/orders', { method: 'POST', body: { customer_name: f.customer_name.value, phone: f.phone.value, fulfillment: f.fulfillment.value, table_no: f.table_no.value, address: f.address.value, items: cart } });
+      // datetime-local là giờ của máy quầy (ở Việt Nam) → đổi sang ISO theo giờ VN
+      const sched = f.scheduled.value ? new Date(Date.parse(`${f.scheduled.value}:00Z`) - 7 * 3600 * 1000).toISOString() : null;
+      const o = await api('/orders', {
+        method: 'POST',
+        body: {
+          customer_name: f.customer_name.value, phone: f.phone.value, fulfillment: f.fulfillment.value, table_no: f.table_no.value,
+          address: f.address.value, ward: f.ward.value, address_note: f.address_note.value, scheduled_at: sched, items: cart,
+        },
+      });
       if (f.paid.checked) await api(`/orders/${o.id}`, { method: 'PATCH', body: { payment_status: 'paid' } });
       toast(`Đã tạo đơn ${o.code}`, 'success');
       closeModal();
@@ -1366,6 +1454,15 @@
         <div class="field"><span>Hình thức nhận món cho phép</span><div class="row wrap" style="gap:18px">
           ${sw('f_dine_in', s.fulfillment?.dine_in !== false, 'Tại quán')}${sw('f_takeaway', s.fulfillment?.takeaway !== false, 'Mang về')}${sw('f_delivery', s.fulfillment?.delivery !== false, 'Giao hàng')}</div></div>
         ${sw('accepting_orders', s.accepting_orders !== false, 'Đang nhận đơn online')}
+        <div class="field"><span>⏰ Hẹn giờ lấy món / giao hàng</span>
+          ${sw('allow_schedule', s.allow_schedule !== false, 'Cho khách chọn giờ (ngoài "Sớm nhất")')}</div>
+        <div class="grid grid-3">
+          <label class="field"><span>Chuẩn bị món mang về (phút)</span><input class="input" type="number" min="0" max="600" name="takeaway_lead_minutes" value="${s.takeaway_lead_minutes ?? 15}"></label>
+          <label class="field"><span>Chuẩn bị + giao hàng (phút)</span><input class="input" type="number" min="0" max="600" name="delivery_lead_minutes" value="${s.delivery_lead_minutes ?? 40}"></label>
+          <label class="field"><span>Nhận hẹn trước tối đa</span><select class="input" name="schedule_days">${[1, 2, 3, 7].map((d) => `<option value="${d}" ${Number(s.schedule_days ?? 2) === d ? 'selected' : ''}>${d === 1 ? 'Chỉ hôm nay' : d === 2 ? 'Đến ngày mai' : `${d} ngày`}</option>`).join('')}</select></label>
+        </div>
+        <span class="small muted" style="margin-top:-6px">Giờ hẹn khách chọn được nằm trong <b>Giờ mở cửa</b> ở trên (vd "07:00 - 22:00") và cách hiện tại ít nhất số phút chuẩn bị.</span>
+        <label class="field"><span>🛵 Lưu ý giao hàng hiện cho khách</span><input class="input" name="delivery_note" maxlength="200" value="${esc(s.delivery_note || '')}" placeholder="Vd: Miễn phí ship dưới 3km, xa hơn quán báo phí khi xác nhận"></label>
         <label class="field"><span>Địa chỉ công khai (để tạo link/QR)</span><input class="input" name="public_base_url" value="${esc(s.public_base_url || '')}" placeholder="https://order.tenquan.vn (để trống = địa chỉ hiện tại)"></label>
         <button class="btn btn-primary btn-lg">💾 Lưu thông tin cửa hàng</button>
       </form>
@@ -1404,6 +1501,8 @@
       const body = {
         name: fs.name.value, logo: fs.logo.value, phone: fs.phone.value, address: fs.address.value, opening_hours: fs.opening_hours.value, notice: fs.notice.value,
         accepting_orders: fs.accepting_orders.checked, public_base_url: fs.public_base_url.value,
+        allow_schedule: fs.allow_schedule.checked, takeaway_lead_minutes: fs.takeaway_lead_minutes.value,
+        delivery_lead_minutes: fs.delivery_lead_minutes.value, schedule_days: fs.schedule_days.value, delivery_note: fs.delivery_note.value,
         fulfillment: { dine_in: fs.f_dine_in.checked, takeaway: fs.f_takeaway.checked, delivery: fs.f_delivery.checked },
       };
       await api('/settings/store', { method: 'PUT', body });

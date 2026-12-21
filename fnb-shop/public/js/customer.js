@@ -102,6 +102,7 @@
     try {
       const data = await api('/api/menu');
       state.store = data.store;
+      if (data.store.server_time) state.clockSkew = Date.parse(data.store.server_time) - Date.now();
       state.categories = data.categories;
       state.products = data.products;
       state.groups = data.groups;
@@ -425,8 +426,36 @@
             <input class="input" name="customer_name" required maxlength="80" autocomplete="name" value="${esc(saved.customer_name || '')}" placeholder="Nguyễn Văn A"></label>
           <label class="field"><span>Số điện thoại <span class="req">*</span></span>
             <input class="input" name="phone" required type="tel" inputmode="tel" autocomplete="tel" maxlength="15" value="${esc(saved.phone || '')}" placeholder="09xx xxx xxx"></label>
-          <label class="field" id="f-address"><span>Địa chỉ giao hàng <span class="req">*</span></span>
-            <textarea class="input" name="address" maxlength="250" autocomplete="street-address" placeholder="Số nhà, đường, phường, quận">${esc(saved.address || '')}</textarea></label>
+          <div class="field" id="f-when"><span id="when-label">Thời gian nhận</span>
+            <div class="seg seg-sm" role="radiogroup">
+              <label><input type="radio" name="when" value="asap" ${saved.when === 'later' ? '' : 'checked'}><span id="asap-label">⚡ Sớm nhất</span></label>
+              ${s.allow_schedule ? `<label><input type="radio" name="when" value="later" ${saved.when === 'later' ? 'checked' : ''}><span>🕐 Hẹn giờ</span></label>` : ''}
+            </div>
+            <div class="row when-pick hidden" id="when-pick">
+              <select class="input" name="sched_day" aria-label="Ngày"></select>
+              <select class="input" name="sched_time" aria-label="Giờ"></select>
+            </div>
+          </div>
+          <div class="stack hidden" id="f-delivery">
+            <label class="field"><span>Địa chỉ giao hàng <span class="req">*</span></span>
+              <input class="input" name="address" maxlength="250" autocomplete="street-address" value="${esc(saved.address || '')}" placeholder="Số nhà, tên đường (vd: 12 Lê Lợi)"></label>
+            <label class="field"><span>Phường / Xã</span>
+              <input class="input" name="ward" maxlength="80" value="${esc(saved.ward || '')}" placeholder="Vd: Phường Bến Thành"></label>
+            <div class="geo-row">
+              <button type="button" class="btn btn-sm" id="geo-btn">📍 Dùng vị trí hiện tại</button>
+              <span class="small muted" id="geo-status">${saved.geo ? '✓ Đã gắn vị trí lần trước' : 'Giúp shipper tìm đúng nhà'}</span>
+            </div>
+            <label class="field"><span>Hướng dẫn cho shipper</span>
+              <input class="input" name="address_note" maxlength="200" value="${esc(saved.address_note || '')}" placeholder="Tòa nhà, tầng, cổng, hẻm, gửi bảo vệ..."></label>
+            <label class="check"><input type="checkbox" id="other-recipient" ${saved.recipient_name || saved.recipient_phone ? 'checked' : ''}><span>Người nhận khác người đặt</span></label>
+            <div class="stack hidden" id="f-recipient">
+              <label class="field"><span>Tên người nhận</span>
+                <input class="input" name="recipient_name" maxlength="80" value="${esc(saved.recipient_name || '')}" placeholder="Vd: Anh Minh"></label>
+              <label class="field"><span>SĐT người nhận</span>
+                <input class="input" name="recipient_phone" type="tel" inputmode="tel" maxlength="15" value="${esc(saved.recipient_phone || '')}" placeholder="09xx xxx xxx"></label>
+            </div>
+            ${s.delivery_note ? `<div class="hint">🛵 ${esc(s.delivery_note)}</div>` : ''}
+          </div>
           <label class="field"><span>Ghi chú chung cho đơn</span>
             <textarea class="input" name="note" maxlength="300" placeholder="Ví dụ: giao giờ hành chính, gọi trước khi đến..."></textarea></label>
         </form>
@@ -438,12 +467,37 @@
       </div>`;
 
     const form = $app.querySelector('#checkout');
+    form.dataset.geo = saved.geo || '';
     const toggle = () => {
       fulfillment = form.fulfillment.value;
+      const delivery = fulfillment === 'delivery';
       $app.querySelector('#f-table').classList.toggle('hidden', fulfillment !== 'dine_in');
-      $app.querySelector('#f-address').classList.toggle('hidden', fulfillment !== 'delivery');
+      $app.querySelector('#f-delivery').classList.toggle('hidden', !delivery);
+      $app.querySelector('#f-when').classList.toggle('hidden', fulfillment === 'dine_in');
+      $app.querySelector('#f-recipient').classList.toggle('hidden', !$app.querySelector('#other-recipient').checked);
+      const lead = leadMinutes(fulfillment);
+      $app.querySelector('#when-label').textContent = delivery ? 'Thời gian giao hàng' : 'Thời gian đến lấy món';
+      const { open, close } = parseHours(state.store.opening_hours);
+      const w = vnWall(serverNow());
+      const nowMin = w.getUTCHours() * 60 + w.getUTCMinutes();
+      const isOpen = nowMin >= open && nowMin <= close;
+      $app.querySelector('#asap-label').textContent = isOpen ? `⚡ Sớm nhất${lead ? ` (~${lead} phút)` : ''}` : '⚡ Khi quán mở cửa';
+      const later = form.when.value === 'later';
+      $app.querySelector('#when-pick').classList.toggle('hidden', !later);
+      if (later) fillSlots(form, fulfillment);
     };
-    form.addEventListener('change', (e) => e.target.name === 'fulfillment' && toggle());
+    form.addEventListener('change', (e) => {
+      if (e.target.name === 'sched_day') return fillSlots(form, fulfillment, true);
+      if (['fulfillment', 'when'].includes(e.target.name) || e.target.id === 'other-recipient') toggle();
+    });
+    form.address.addEventListener('input', () => {
+      // Đổi địa chỉ thì bỏ vị trí đã gắn trước đó
+      if (form.dataset.geo) {
+        form.dataset.geo = '';
+        $app.querySelector('#geo-status').textContent = 'Giúp shipper tìm đúng nhà';
+      }
+    });
+    $app.querySelector('#geo-btn').addEventListener('click', () => locate(form));
     toggle();
 
     $app.querySelector('#lines').addEventListener('click', (e) => {
@@ -462,6 +516,91 @@
       renderCart();
     });
     $app.querySelector('#place').addEventListener('click', () => placeOrder(form));
+  }
+
+  // ---------- Giờ hẹn lấy món / giao hàng ----------
+  const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const leadMinutes = (f) => Number(f === 'delivery' ? state.store.delivery_lead_minutes : state.store.takeaway_lead_minutes) || 0;
+  function parseHours(text) {
+    const m = String(text || '').match(/(\d{1,2})[:hg.](\d{2})?\s*[-–—~đến]+\s*(\d{1,2})[:hg.](\d{2})?/i);
+    if (!m) return { open: 0, close: 24 * 60 - 1 };
+    const open = Number(m[1]) * 60 + Number(m[2] || 0);
+    let close = Number(m[3]) * 60 + Number(m[4] || 0);
+    if (close === 0 || close > 24 * 60) close = 24 * 60 - 1;
+    return close > open ? { open, close } : { open, close: 24 * 60 - 1 }; // mở qua đêm: hẹn tới cuối ngày
+  }
+  /** Giờ "bây giờ" theo đồng hồ máy chủ (điện thoại khách có thể chạy lệch giờ) */
+  const serverNow = () => Date.now() + (state.clockSkew || 0);
+  const vnWall = (ms) => new Date(ms + 7 * 3600 * 1000); // đọc bằng getUTC* = giờ Việt Nam
+  const pad = (n) => String(n).padStart(2, '0');
+  /** Ngày + giờ (giờ VN) → ISO */
+  const vnIso = (dateStr, minutes) => new Date(Date.parse(`${dateStr}T00:00:00Z`) + (minutes - 7 * 60) * 60000).toISOString();
+
+  function scheduleDays(fulfillment) {
+    const s = state.store;
+    const { open, close } = parseHours(s.opening_hours);
+    const step = 15;
+    const earliest = serverNow() + leadMinutes(fulfillment) * 60000;
+    const days = [];
+    for (let d = 0; d < Math.max(1, s.schedule_days || 1); d++) {
+      const w = vnWall(serverNow() + d * 86400000);
+      const date = `${w.getUTCFullYear()}-${pad(w.getUTCMonth() + 1)}-${pad(w.getUTCDate())}`;
+      const slots = [];
+      for (let m = Math.ceil(open / step) * step; m <= close; m += step) {
+        if (Date.parse(vnIso(date, m)) >= earliest) slots.push(m);
+      }
+      if (!slots.length) continue;
+      const label = d === 0 ? 'Hôm nay' : d === 1 ? 'Ngày mai' : `${DOW[w.getUTCDay()]} ${pad(w.getUTCDate())}/${pad(w.getUTCMonth() + 1)}`;
+      days.push({ date, label, slots });
+    }
+    return days;
+  }
+
+  function fillSlots(form, fulfillment, keepDay = false) {
+    const days = scheduleDays(fulfillment);
+    const daySel = form.sched_day;
+    const timeSel = form.sched_time;
+    const prevDay = keepDay ? daySel.value : daySel.value || '';
+    const prevTime = timeSel.value;
+    if (!days.length) {
+      daySel.innerHTML = '<option value="">Hết giờ nhận hẹn</option>';
+      timeSel.innerHTML = '';
+      return;
+    }
+    daySel.innerHTML = days.map((d) => `<option value="${d.date}">${d.label}</option>`).join('');
+    if (days.some((d) => d.date === prevDay)) daySel.value = prevDay;
+    const day = days.find((d) => d.date === daySel.value) || days[0];
+    timeSel.innerHTML = day.slots.map((m) => `<option value="${m}">${pad(Math.floor(m / 60))}:${pad(m % 60)}</option>`).join('');
+    if (day.slots.includes(Number(prevTime))) timeSel.value = prevTime;
+  }
+
+  /** "11:30 hôm nay" / "08:00 ngày mai" / "08:00 T5 25/12" */
+  function whenText(iso) {
+    const t = vnWall(Date.parse(iso));
+    const today = vnWall(serverNow());
+    const key = (w) => `${w.getUTCFullYear()}-${w.getUTCMonth()}-${w.getUTCDate()}`;
+    const tomorrow = vnWall(serverNow() + 86400000);
+    const day = key(t) === key(today) ? 'hôm nay' : key(t) === key(tomorrow) ? 'ngày mai' : `${DOW[t.getUTCDay()]} ${pad(t.getUTCDate())}/${pad(t.getUTCMonth() + 1)}`;
+    return `${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())} ${day}`;
+  }
+
+  /** Lấy vị trí GPS của khách để shipper mở bản đồ chỉ đường */
+  function locate(form) {
+    const st = $app.querySelector('#geo-status');
+    if (!navigator.geolocation) return (st.textContent = 'Trình duyệt không hỗ trợ định vị');
+    st.textContent = 'Đang lấy vị trí...';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        form.dataset.geo = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+        st.textContent = `✓ Đã gắn vị trí (sai số ~${Math.round(accuracy)}m)`;
+        st.style.color = 'var(--ok, #15803d)';
+      },
+      (err) => {
+        st.textContent = err.code === 1 ? 'Bạn chưa cho phép truy cập vị trí – vẫn có thể nhập địa chỉ' : 'Chưa lấy được vị trí, thử lại sau';
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
   }
 
   function lineHtml(l, i) {
@@ -500,7 +639,16 @@
     if (!f.customer_name?.trim()) errs.push(['customer_name', 'Vui lòng nhập tên']);
     const phone = (f.phone || '').replace(/[\s.-]/g, '');
     if (!/^(\+?84|0)\d{8,10}$/.test(phone)) errs.push(['phone', 'Số điện thoại chưa đúng']);
-    if (f.fulfillment === 'delivery' && (f.address || '').trim().length < 5) errs.push(['address', 'Vui lòng nhập địa chỉ giao hàng']);
+    const delivery = f.fulfillment === 'delivery';
+    if (delivery && (f.address || '').trim().length < 5) errs.push(['address', 'Vui lòng nhập địa chỉ giao hàng']);
+    const otherRecipient = delivery && $app.querySelector('#other-recipient')?.checked;
+    const rPhone = otherRecipient ? (f.recipient_phone || '').replace(/[\s.-]/g, '') : '';
+    if (rPhone && !/^(\+?84|0)\d{8,10}$/.test(rPhone)) errs.push(['recipient_phone', 'SĐT người nhận chưa đúng']);
+    let scheduled_at = null;
+    if (f.fulfillment !== 'dine_in' && f.when === 'later') {
+      if (!f.sched_day || f.sched_time === undefined || f.sched_time === '') errs.push(['sched_day', 'Hôm nay đã hết giờ nhận hẹn, vui lòng chọn ngày khác']);
+      else scheduled_at = vnIso(f.sched_day, Number(f.sched_time));
+    }
     form.querySelectorAll('.input').forEach((i) => (i.style.borderColor = ''));
     if (errs.length) {
       errs.forEach(([n]) => (form[n].style.borderColor = 'var(--danger)'));
@@ -508,7 +656,21 @@
       toast(errs[0][1], 'error');
       return;
     }
-    localStorage.setItem('fnb_customer', JSON.stringify({ customer_name: f.customer_name.trim(), phone, address: f.address || '', fulfillment: f.fulfillment }));
+    localStorage.setItem(
+      'fnb_customer',
+      JSON.stringify({
+        customer_name: f.customer_name.trim(),
+        phone,
+        fulfillment: f.fulfillment,
+        when: f.when,
+        address: f.address || '',
+        ward: f.ward || '',
+        address_note: f.address_note || '',
+        geo: form.dataset.geo || '',
+        recipient_name: otherRecipient ? f.recipient_name || '' : '',
+        recipient_phone: rPhone,
+      })
+    );
     const btn = $app.querySelector('#place');
     btn.disabled = true;
     btn.textContent = 'Đang gửi đơn...';
@@ -520,6 +682,12 @@
           phone,
           fulfillment: f.fulfillment,
           address: f.address,
+          ward: f.ward,
+          address_note: f.address_note,
+          geo: delivery ? form.dataset.geo || '' : '',
+          recipient_name: otherRecipient ? f.recipient_name : '',
+          recipient_phone: rPhone,
+          scheduled_at,
           note: f.note,
           table_no: f.fulfillment === 'dine_in' ? f.table_no : '',
           source: ctx.source,
@@ -637,7 +805,13 @@
         <div class="card">
           <div class="row between"><h2 style="font-size:1.05rem">Chi tiết đơn</h2><span class="badge ${o.status === 'cancelled' ? 'danger' : 'brand'}">${esc(o.status_label)}</span></div>
           <div class="small muted" style="margin-top:4px">${fmtDateTime(o.created_at, { year: 'numeric' })} · ${esc(o.fulfillment_label)}${o.table_no ? ` · Bàn ${esc(o.table_no)}` : ''}</div>
-          <div class="small muted">${esc(o.customer_name)} · ${esc(o.phone)}${o.address ? ` · ${esc(o.address)}` : ''}</div>
+          <div class="small muted">${esc(o.customer_name)} · ${esc(o.phone)}</div>
+          ${o.fulfillment !== 'dine_in' ? `<div class="deliv-info">
+            <div>⏰ <b>${o.fulfillment === 'delivery' ? 'Giao' : 'Đến lấy'}:</b> ${o.scheduled_at ? `lúc <b>${esc(whenText(o.scheduled_at))}</b>` : 'sớm nhất có thể'}</div>
+            ${o.full_address ? `<div>📍 <b>Giao đến:</b> ${esc(o.full_address)}</div>` : ''}
+            ${o.address_note ? `<div>📝 ${esc(o.address_note)}</div>` : ''}
+            ${o.recipient_name || o.recipient_phone ? `<div>👤 <b>Người nhận:</b> ${esc([o.recipient_name, o.recipient_phone].filter(Boolean).join(' · '))}</div>` : ''}
+          </div>` : ''}
           ${o.items
             .map(
               (i) => `<div class="line"><div class="grow">

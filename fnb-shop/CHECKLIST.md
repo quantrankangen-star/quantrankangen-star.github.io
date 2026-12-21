@@ -25,6 +25,7 @@ Cột **Kiểm chứng**: `API` = bộ test tự động `npm test` (24 test), `
 - [x] Nút sao chép STK / số tiền / nội dung CK; nút **Tải ảnh QR** (ảnh PNG kèm số tiền + nội dung; trên điện thoại mở menu chia sẻ để lưu ảnh) — *Tay*
 - [x] Hiện ảnh QR tĩnh dự phòng khi chủ quán bật — *Tay*
 - [x] "Tôi đã chuyển khoản" → trạng thái `Chờ thanh toán`, admin thấy nhãn "Khách báo đã CK" (đưa lên đầu danh sách, có chuông báo) — *API, E2E*
+- [x] **Mang về / Giao hàng**: chọn "Sớm nhất" hoặc **hẹn giờ** (theo giờ mở cửa, thời gian chuẩn bị, tối đa N ngày); giao hàng có số nhà/đường, phường/xã, **vị trí GPS**, hướng dẫn shipper, người nhận khác; nhớ thông tin cho lần sau — *API, Tay*
 - [x] Khách theo dõi trạng thái đơn: quán bấm xác nhận → trang khách đổi **tức thì** (đo < 1 giây), tự cuộn lên, thông báo nổi, rung; dự phòng 15 giây/lần; mục "Đơn của tôi" — *API, E2E*
 
 ## 4. Quản trị
@@ -36,6 +37,7 @@ Cột **Kiểm chứng**: `API` = bộ test tự động `npm test` (24 test), `
 - [x] Lựa chọn trong nhóm: **thêm/sửa/xóa**, giá cộng thêm, giá vốn, thứ tự, mặc định, còn/hết — *API, E2E*
 - [x] Gán nhóm cho **từng món** hoặc **cả danh mục** — *API, Tay*
 - [x] Danh sách đơn mới nhất lên đầu, chi tiết món + gia vị/phụ kiện + ghi chú + khách + thanh toán; lọc trạng thái/ngày; tìm kiếm; in phiếu; tạo đơn tại quầy — *E2E, Tay*
+- [x] Đơn giao hàng: nhãn giờ hẹn (vàng khi còn ≤ 30 phút, đỏ khi trễ), **Chỉ đường Google Maps từ quán**, **Sao chép / Gửi thông tin ship** (điểm lấy, điểm giao, GPS, người nhận, giờ giao, tiền thu hộ COD), in phiếu có địa chỉ & COD — *Tay*
 - [x] Chuyển trạng thái nhanh `Mới → Chờ thanh toán → Đã xác nhận/Đã thu tiền → Đang làm → Hoàn thành / Hủy` — *API, E2E*
 - [x] **Mở ca / Đóng ca** (tổng kết đơn & doanh thu), khung giờ ca tự động; đơn tự gắn với ca đang mở hoặc ca theo giờ — *API, Tay*
 
