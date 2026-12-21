@@ -540,9 +540,19 @@
 
   // ================== THANH TOÁN & THEO DÕI ĐƠN ==================
   let pollTimer = null;
+  let orderStream = null;
+  let onVisible = null;
+
+  function stopOrderWatch() {
+    clearInterval(pollTimer);
+    orderStream?.close();
+    orderStream = null;
+    if (onVisible) document.removeEventListener('visibilitychange', onVisible);
+    onVisible = null;
+  }
 
   async function renderOrder(code) {
-    clearInterval(pollTimer);
+    stopOrderWatch();
     $app.innerHTML = `${pageHead(`Đơn ${code}`, '#/')}<div class="spinner"></div>`;
     let pay;
     try {
@@ -553,18 +563,43 @@
     }
     rememberOrder(pay.order.code);
     drawOrder(pay);
-    pollTimer = setInterval(async () => {
-      if (!location.hash.includes(code)) return clearInterval(pollTimer);
+
+    // Lấy trạng thái mới nhất; vẽ lại + rung nhẹ khi quán vừa cập nhật đơn
+    let busy = false;
+    const refresh = async () => {
+      if (!location.hash.includes(code)) return stopOrderWatch();
+      if (busy) return;
+      busy = true;
       try {
         const o = await api(`/api/orders/${encodeURIComponent(code)}`);
         if (o.status !== pay.order.status || o.payment_status !== pay.order.payment_status) {
           pay.order = o;
           drawOrder(pay);
+          // Quán vừa cập nhật: cuộn lên thanh trạng thái + thông báo nổi + rung nhẹ
+          const [type, icon, text] = statusBanner(o);
+          toast(`${icon} ${text}`, type === 'danger' ? 'error' : 'success');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
         }
       } catch {
         /* bỏ qua lỗi mạng tạm thời */
+      } finally {
+        busy = false;
       }
-    }, 8000);
+    };
+    // 1) Kết nối trực tiếp: quán bấm xác nhận → trang khách đổi ngay
+    if (window.EventSource) {
+      orderStream = new EventSource(`/api/orders/${encodeURIComponent(code)}/events`);
+      orderStream.addEventListener('status', (e) => {
+        const s = JSON.parse(e.data);
+        if (s.status !== pay.order.status || s.payment_status !== pay.order.payment_status) refresh();
+      });
+    }
+    // 2) Dự phòng khi mạng chặn kết nối trực tiếp: kiểm tra định kỳ
+    pollTimer = setInterval(refresh, 15000);
+    // 3) Khách tắt màn hình / chuyển app rồi quay lại → cập nhật ngay
+    onVisible = () => document.visibilityState === 'visible' && refresh();
+    document.addEventListener('visibilitychange', onVisible);
   }
 
   function statusBanner(o) {
@@ -719,7 +754,7 @@
 
   // ================== ĐƠN CỦA TÔI ==================
   async function renderMyOrders() {
-    clearInterval(pollTimer);
+    stopOrderWatch();
     const codes = myOrders();
     $app.innerHTML = `${pageHead('Đơn của tôi', '#/')}<div class="page stack" id="mo"><div class="spinner"></div></div>`;
     const results = await Promise.all(codes.map((c) => api(`/api/orders/${c}`).catch(() => null)));

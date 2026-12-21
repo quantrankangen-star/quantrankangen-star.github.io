@@ -25,7 +25,7 @@ Cột **Kiểm chứng**: `API` = bộ test tự động `npm test` (24 test), `
 - [x] Nút sao chép STK / số tiền / nội dung CK; nút **Tải ảnh QR** (ảnh PNG kèm số tiền + nội dung; trên điện thoại mở menu chia sẻ để lưu ảnh) — *Tay*
 - [x] Hiện ảnh QR tĩnh dự phòng khi chủ quán bật — *Tay*
 - [x] "Tôi đã chuyển khoản" → trạng thái `Chờ thanh toán`, admin thấy nhãn "Khách báo đã CK" (đưa lên đầu danh sách, có chuông báo) — *API, E2E*
-- [x] Khách theo dõi trạng thái đơn (tự cập nhật 8 giây/lần), mục "Đơn của tôi" — *E2E*
+- [x] Khách theo dõi trạng thái đơn: quán bấm xác nhận → trang khách đổi **tức thì** (đo < 1 giây), tự cuộn lên, thông báo nổi, rung; dự phòng 15 giây/lần; mục "Đơn của tôi" — *API, E2E*
 
 ## 4. Quản trị
 - [x] Đăng nhập; API admin trả 401 khi chưa đăng nhập; đổi mật khẩu vô hiệu hóa phiên cũ — *API*

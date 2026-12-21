@@ -9,7 +9,7 @@ const config = require('../config');
 const { db, getSetting, setSetting, deepMerge, transaction, getAuthSecret, costAt } = require('../db');
 const banks = require('../banks');
 const { buildVietQRPayload, buildTransferContent } = require('../vietqr');
-const { bus, testChannel, vapidKeys, log: notifyLog } = require('../notify');
+const { bus, emitOrderStatus, testChannel, vapidKeys, log: notifyLog } = require('../notify');
 const {
   STATUS_LABELS,
   hydrateOrders,
@@ -912,7 +912,9 @@ router.patch('/orders/:id', (req, res) => {
     id
   );
   for (const [t, d] of events) addOrderEvent(id, t, `${d} (bởi ${req.admin.username})`, now);
-  res.json(getOrderById(id));
+  const updated = getOrderById(id);
+  emitOrderStatus(updated);
+  res.json(updated);
 });
 
 // Tạo đơn tại quầy (nhân viên nhập hộ)

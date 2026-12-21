@@ -274,6 +274,46 @@ test('Ca làm việc: mở ca → đơn mới gắn vào ca → đóng ca', asyn
   assert.equal(closed.data.summary.revenue, flan.price);
 });
 
+test('Trang theo dõi đơn của khách nhận trạng thái mới tức thì (SSE)', async () => {
+  const m = await menu();
+  const flan = m.products.find((x) => x.name === 'Bánh flan');
+  const o = await call('POST', '/api/orders', { customer_name: 'D', phone: '0987654321', fulfillment: 'dine_in', table_no: '3', items: [{ product_id: flan.id, qty: 1, option_ids: [] }] }, false);
+  const code = o.data.code;
+  assert.equal((await fetch(`${base}/api/orders/DHKHONGCO/events`)).status, 404);
+  const ac = new AbortController();
+  const res = await fetch(`${base}/api/orders/${code}/events`, { signal: ac.signal });
+  assert.match(res.headers.get('content-type'), /text\/event-stream/);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  const nextStatus = async () => {
+    for (;;) {
+      const i = buf.indexOf('\n\n');
+      if (i >= 0) {
+        const block = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const d = block.split('\n').find((l) => l.startsWith('data: '));
+        if (block.includes('event: status') && d) return JSON.parse(d.slice(6));
+        continue;
+      }
+      const { value, done } = await reader.read();
+      if (done) throw new Error('stream closed');
+      buf += dec.decode(value, { stream: true });
+    }
+  };
+  assert.equal((await nextStatus()).status, 'new'); // trạng thái hiện tại gửi ngay khi kết nối
+  await call('POST', `/api/orders/${code}/paid`, {}, false);
+  assert.deepEqual(await nextStatus(), { code, status: 'pending_payment', payment_status: 'reported' });
+  const id = (await call('GET', '/api/admin/orders?q=' + code)).data.orders[0].id;
+  const t = Date.now();
+  await call('PATCH', `/api/admin/orders/${id}`, { status: 'preparing' });
+  const s = await nextStatus();
+  assert.equal(s.status, 'preparing');
+  assert.equal(s.payment_status, 'paid');
+  assert.ok(Date.now() - t < 1000);
+  ac.abort();
+});
+
 test('Cài đặt: đổi tên cửa hàng & ngân hàng áp dụng ngay cho menu và QR', async () => {
   const st = (await call('GET', '/api/admin/settings')).data.store;
   await call('PUT', '/api/admin/settings/store', { ...st, name: 'Quán Test' });

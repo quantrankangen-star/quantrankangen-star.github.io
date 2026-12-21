@@ -13,7 +13,12 @@ const { db, getSetting, setSetting } = require('./db');
 const { formatVND } = require('./util');
 
 const bus = new EventEmitter();
-bus.setMaxListeners(200);
+bus.setMaxListeners(0); // mỗi màn hình quản trị / mỗi khách đang xem đơn là 1 listener
+
+/** Báo cho trang theo dõi đơn của khách: đơn vừa đổi trạng thái (cập nhật tức thì) */
+function emitOrderStatus(order) {
+  if (order?.code) bus.emit(`status:${order.code}`, { code: order.code, status: order.status, payment_status: order.payment_status });
+}
 
 const FUL = { dine_in: 'Tại quán', takeaway: 'Mang về', delivery: 'Giao hàng' };
 const TIMEOUT = 12000;
@@ -311,4 +316,4 @@ async function testChannel(channel, admin) {
   throw new Error('Kênh không hợp lệ');
 }
 
-module.exports = { bus, notifyOrder, testChannel, vapidKeys, buildMessage, stringeeJwt, toIntl, log };
+module.exports = { bus, emitOrderStatus, notifyOrder, testChannel, vapidKeys, buildMessage, stringeeJwt, toIntl, log };

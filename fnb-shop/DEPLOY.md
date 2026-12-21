@@ -130,7 +130,7 @@ certbot --nginx -d order.tenquan.vn --redirect --agree-tos -m email-cua-quan@gma
 ```
 
 Certbot tự thêm cấu hình HTTPS và tự gia hạn (kiểm tra: `certbot renew --dry-run`).
-File mẫu đã **tắt đệm cho `/api/admin/events`** để chuông "Tiểu nhị" báo tức thì, và cho phép upload tới 8MB.
+File mẫu đã **tắt đệm cho `/api/admin/events` và `/api/orders/<mã>/events`** để chuông "Tiểu nhị" báo tức thì và trang theo dõi đơn của khách đổi trạng thái ngay, và cho phép upload tới 8MB.
 
 ## 7. Việc cần làm ngay sau khi lên HTTPS
 
@@ -188,7 +188,7 @@ CSDL tự nâng cấp cấu trúc khi khởi động, dữ liệu được giữ
 |---|---|
 | Trình duyệt báo **502 Bad Gateway** | App chưa chạy: `systemctl status fnb-shop`, `journalctl -u fnb-shop -n 50` |
 | Không lấy được HTTPS | DNS đã trỏ đúng IP chưa (`ping`), cổng 80/443 đã mở (`ufw status`), Cloudflare để mây xám; xem `journalctl -u caddy -n 50` hoặc log certbot |
-| Chuông không báo tức thì (chậm ~10 giây) | Proxy đang đệm SSE. Nginx: dùng đúng file mẫu (có `proxy_buffering off` cho `/api/admin/events`). Chấm tròn cạnh tên tài khoản ở góc trái phải **xanh** |
+| Chuông không báo tức thì (chậm ~10 giây), trang khách chậm đổi trạng thái (~15 giây) | Proxy đang đệm SSE. Nginx: dùng đúng file mẫu (có `proxy_buffering off` cho `/api/admin/events`). Chấm tròn cạnh tên tài khoản ở góc trái phải **xanh** |
 | Không bật được thông báo đẩy trên điện thoại | Phải mở bằng **https**; iPhone cần iOS 16.4+ và mở từ biểu tượng ngoài màn hình chính; kiểm tra quyền thông báo của trình duyệt |
 | Upload ảnh báo lỗi **413** | Ảnh vượt 8MB (giới hạn proxy). Ảnh được nén ở trình duyệt nên hiếm gặp; tăng `client_max_body_size` / `max_size` nếu cần |
 | Link / QR trỏ sai địa chỉ | Chưa đặt **Địa chỉ công khai** ở mục 7.2 |

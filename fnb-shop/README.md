@@ -215,4 +215,4 @@ Sao chép `.env.example` thành `.env` (được tự đọc khi `npm start`):
 - Trang xem đơn của khách che bớt số điện thoại.
 - Phân quyền Chủ quán / Tiểu nhị kiểm tra ở server cho từng API.
 
-> 💡 Nếu đặt sau Nginx, tắt buffering cho `/api/admin/events` (`proxy_buffering off;`) để chuông báo tức thì; nếu kết nối trực tiếp bị chặn, trang vẫn tự kiểm tra đơn mới 10 giây/lần.
+> 💡 Nếu đặt sau Nginx, tắt buffering cho `/api/admin/events` và `/api/orders/<mã>/events` (`proxy_buffering off;`, xem `deploy/nginx-fnb-shop.conf`) để chuông báo và trang theo dõi đơn của khách cập nhật tức thì; nếu kết nối trực tiếp bị chặn, quản trị tự kiểm tra 10 giây/lần, trang khách 15 giây/lần.

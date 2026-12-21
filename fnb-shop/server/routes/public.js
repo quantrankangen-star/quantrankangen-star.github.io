@@ -7,7 +7,7 @@ const { buildVietQRPayload, buildTransferContent } = require('../vietqr');
 const { getPublicMenu, createOrder, getOrderByCode, addOrderEvent, priceCart } = require('../services');
 const { db } = require('../db');
 const { HttpError } = require('../util');
-const { notifyOrder } = require('../notify');
+const { notifyOrder, emitOrderStatus, bus } = require('../notify');
 
 const originOf = (req) => `${req.protocol}://${req.get('host')}`;
 
@@ -161,9 +161,33 @@ router.post('/orders/:code/paid', (req, res) => {
     ).run(now, now, o.id);
     addOrderEvent(o.id, 'payment_reported', 'Khách báo đã chuyển khoản', now);
     const updated = getOrderByCode(o.code);
+    emitOrderStatus(updated);
     setImmediate(() => Promise.resolve(notifyOrder(updated, 'payment_reported', { baseUrl: originOf(req) })).catch((e) => console.error('notify', e)));
   }
   res.json(publicOrder(getOrderByCode(o.code)));
+});
+
+// Trang theo dõi đơn của khách nhận cập nhật trạng thái tức thì (Server-Sent Events).
+// Chỉ gửi trạng thái, không gửi thông tin cá nhân. Trình duyệt tự kết nối lại khi mất mạng.
+let customerStreams = 0;
+router.get('/orders/:code/events', (req, res) => {
+  const o = findOrder(req.params.code);
+  if (customerStreams >= 2000) throw new HttpError(503, 'Máy chủ bận');
+  customerStreams++;
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.write(`retry: 5000\nevent: status\ndata: ${JSON.stringify({ code: o.code, status: o.status, payment_status: o.payment_status })}\n\n`);
+  const name = `status:${o.code}`;
+  const onStatus = (s) => res.write(`event: status\ndata: ${JSON.stringify(s)}\n\n`);
+  bus.on(name, onStatus);
+  const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+  // Đóng sau 2 giờ để không giữ kết nối mãi (trình duyệt sẽ tự nối lại nếu khách vẫn mở trang)
+  const maxAge = setTimeout(() => res.end(), 2 * 3600 * 1000);
+  req.on('close', () => {
+    customerStreams--;
+    clearInterval(ping);
+    clearTimeout(maxAge);
+    bus.off(name, onStatus);
+  });
 });
 
 module.exports = router;
