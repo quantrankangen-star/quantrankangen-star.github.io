@@ -1,0 +1,296 @@
+const path = require('path'), fs = require('fs');
+const R = require('./rules'), video = require('./video'), tts = require('./tts');
+const { CHANNEL } = require('./store'), { Workspace } = require('./workspace');
+const CHUA_DANG = ['choduyet', 'dalich', 'chotay', 'goi'];
+
+class Engine {
+  constructor({ store, claude, gemini, fb, textPng, videoDir, notify = () => {}, speak }) {
+    Object.assign(this, { store, claude, gemini, fb, textPng, videoDir, notify });
+    this.speak = speak || ((text, base) => tts.speak(text, base, store.data.settings, store.secrets.google, gemini));
+    this.ws = new Workspace(store, p => this.addChannel(p)); this.busy = false; this.last = { comments: 0, stats: 0, content: 0 }; this.renderChain = Promise.resolve();
+    // App tắt đột ngột giữa chừng: không tự làm lại việc có thể đã xong trên Facebook, tránh đăng trùng.
+    for (const v of store.data.videos) {
+      if (v.status === 'dangdang') Object.assign(v, { status: 'loi', error: 'App bị tắt khi đang đăng. Hãy kiểm tra trên Page xem bài đã lên chưa rồi mới đăng lại.' });
+      if (v.status === 'dangdung') Object.assign(v, { status: 'loi', error: 'App bị tắt khi đang dựng. Bấm Dựng lại.' });
+      if (v.link === 'danggui') Object.assign(v, { link: 'loi', linkError: 'App bị tắt khi đang gắn link. Kiểm tra bình luận trên bài.' });
+    }
+    for (const c of store.data.comments) if (c.status === 'danggui') Object.assign(c, { status: 'cannguoi', reason: 'App bị tắt khi đang gửi. Kiểm tra trên Page trước khi gửi lại.' });
+    store.save();
+  }
+  token(c) { const t = this.store.secrets['page_' + c.pageId]; if (!t) throw new Error(`Kênh ${c.name} chưa kết nối Facebook.`); return t; }
+  connected(c) { return c.platform === 'facebook' && !!c.pageId && !!this.store.secrets['page_' + c.pageId]; }
+
+  addChannel(p) { const d = CHANNEL(); return this.store.add('channels', { ...d, ...p, linkRule: { ...d.linkRule, ...p.linkRule }, stats: { ...d.stats, ...p.stats } }); }
+  async makeKit(id) {
+    const c = this.store.must('channels', id);
+    const kit = await this.claude.kit({ ten: c.name, nenTang: c.platform, chuDe: c.topic, khach: c.audience, giong: c.tone });
+    return this.store.update('channels', id, { kit, audience: c.audience || kit.audience });
+  }
+  async connectPages(userToken, appId, appSecret) {
+    const s = this.store;
+    const tok = appId && appSecret ? await this.fb().longLived(appId, appSecret, userToken) : userToken;
+    const pages = await this.fb().pages(tok);
+    if (!pages.length) throw new Error('Token này không thấy Page nào. Kiểm tra quyền pages_show_list và quyền quản trị Page.');
+    for (const p of pages) {
+      s.setSecret('page_' + p.id, p.access_token);
+      const c = s.data.channels.find(x => x.pageId === p.id) || s.data.channels.find(x => x.platform === 'facebook' && !x.pageId && x.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+      const url = p.link || `https://www.facebook.com/${p.id}`;
+      if (c) { Object.assign(c, { pageId: p.id, url }); c.stats.followers = p.followers_count || 0; }
+      // Page mới nhập để tắt tự làm nội dung, tránh app tự viết cho Page anh chưa cấu hình.
+      else this.addChannel({ name: p.name, pageId: p.id, url, autoContent: false, stats: { followers: p.followers_count || 0 } });
+    }
+    s.log(`Đã kết nối ${pages.length} Page Facebook.`);
+    return pages.length;
+  }
+
+  // ---- Nội dung ----
+  // Sản phẩm dùng được cho kênh: theo mã hệ kênh trong CSV, hoặc theo danh sách chọn tay.
+  productsFor(c) { return this.store.data.products.filter(p => !p.hidden && (p.channelCode ? p.channelCode === c.code : !p.channelIds?.length || p.channelIds.includes(c.id))); }
+  // File thành phẩm chưa dùng cho kênh này. Không lấy video app dựng mà anh chưa cho đăng, và không đăng trùng file lên hai kênh cùng nền tảng.
+  freshFinals(c) {
+    const s = this.store, plat = id => s.get('channels', id)?.platform;
+    return this.productsFor(c).filter(p => p.code).flatMap(p => this.ws.finals(p).filter(f => { const used = s.data.videos.filter(v => v.file === f);
+      return !used.some(v => v.channelId === c.id || plat(v.channelId) === c.platform) && used.every(v => v.external || v.status === 'dadang'); }).map(file => ({ product: p, file })));
+  }
+  stock(c) { return this.store.data.videos.filter(v => v.channelId === c.id && v.file && CHUA_DANG.includes(v.status)).length + this.freshFinals(c).length; }
+  // Bộ nội dung: tiêu đề, caption, hashtag, bình luận ghim. Có file thành phẩm thì vào hàng chờ duyệt, không thì để anh chép đăng tay.
+  async createPack({ channelId, productId, kind, note, file }) {
+    const s = this.store, c = s.must('channels', channelId), product = productId ? s.must('products', productId) : null;
+    if (file && (!product || !this.ws.finals(product).includes(file))) throw new Error('File không nằm trong final_render của sản phẩm này.');
+    kind = R.KINDS[kind] ? kind : R.nextKind(c, s.data.videos);
+    const k = await this.claude.pack({ channel: c, product, kind, note, fileName: file && path.basename(file), recent: s.data.videos.filter(v => v.channelId === c.id).slice(-25).map(v => v.title) });
+    const v = s.add('videos', { channelId, productId: productId || '', kind, title: k.hook, caption: k.caption, hashtags: k.hashtags, pinned: k.pinned.replace(/https?:\/\/\S+/g, '').trim(), scenes: [],
+      ...(file ? { file, external: true, status: 'choduyet', scheduledAt: R.nextSlot(c, s.data.videos), seconds: Math.round(await video.duration(file)) } : { status: 'goi' }) });
+    v.finalCaption = file ? undefined : R.buildCaption(v, c, s.data.settings); v.link = !file && this.canLink(v, c) ? 'cho' : 'khong'; s.save();
+    if (file && s.data.settings.autopilot && c.autoPost) this.approve(v.id);
+    s.log(`Đã soạn bộ nội dung "${v.title}" cho ${c.name}.`); return v;
+  }
+  canLink(v, c) { const p = v.productId && this.store.get('products', v.productId); return !!p && v.kind !== 'giatri' && R.isRealLink(p.link) && R.linkEligibility(c).ok; }
+  async createVideo({ channelId, productId, note, kind }) {
+    const s = this.store, c = s.must('channels', channelId), product = productId ? s.must('products', productId) : null;
+    const recent = s.data.videos.filter(v => v.channelId === c.id).slice(-25).map(v => v.title);
+    kind = R.KINDS[kind] ? kind : R.nextKind(c, s.data.videos);
+    const sc = await this.claude.script({ kind, channel: c, product, media: video.listMedia(product?.mediaDir), recent, note });
+    if (!sc.scenes.length) throw new Error('Kịch bản không có cảnh nào, anh thử lại.');
+    const v = s.add('videos', { channelId, productId: productId || '', kind, ...sc, scenes: sc.scenes.slice(0, 12), status: 'nhap' });
+    s.log(`Đã viết kịch bản "${v.title}" cho ${c.name}.`);
+    return this.renderVideo(v.id);
+  }
+  // Dựng lần lượt từng video để không làm treo máy.
+  renderVideo(id) { const p = this.renderChain.then(() => this._render(id)); this.renderChain = p.catch(() => {}); return p; }
+  async _render(id) {
+    const s = this.store, v = s.must('videos', id), c = s.must('channels', v.channelId), product = v.productId && s.get('products', v.productId);
+    if (v.external || !v.scenes.length) throw new Error('Đây là file anh làm sẵn, app không dựng lại.');
+    if (['dangdang', 'dadang', 'chotay'].includes(v.status)) throw new Error('Video này đã đăng hoặc đang đăng, không dựng lại được.');
+    this.dropClones(id); s.update('videos', id, { status: 'dangdung', error: '' });
+    try {
+      await this.drawScenes(v, product);
+      const r = await video.render({
+        scenes: v.scenes, mediaDir: product?.mediaDir, workDir: path.join(this.videoDir, '.tam-' + id), outFile: v.file || path.join(product?.code && product.mediaDir ? path.join(product.mediaDir, 'final_render') : this.videoDir, id + '.mp4'),
+        speak: this.speak, textPng: this.textPng, music: s.data.settings.musicFile, onStep: (i, n) => { v.step = `${i}/${n}`; s.save(); },
+      });
+      const auto = s.data.settings.autopilot && c.autoPost;
+      s.update('videos', id, { file: r.file, seconds: r.seconds, aiVoice: r.hasVoice, aiImage: v.scenes.some(x => x.aiFile && !video.listMedia(product?.mediaDir).includes(x.media)), status: 'choduyet', step: '', scheduledAt: v.scheduledAt || R.nextSlot(c, s.data.videos) });
+      if (auto) this.approve(id);
+      s.log(`Đã dựng xong "${v.title}" (${r.seconds} giây)${auto ? ', tự lên lịch' : ', chờ anh duyệt'}.`);
+      return v;
+    } catch (e) { s.update('videos', id, { status: 'loi', error: e.message, step: '' }); throw e; }
+  }
+  // Cảnh chưa có hình thật thì nhờ Gemini vẽ minh họa. Lỗi thì dùng nền chữ, không làm hỏng cả video.
+  async drawScenes(v, product) {
+    const s = this.store; if (!s.data.settings.geminiImages || !this.gemini?.ready) return;
+    const real = new Set(video.listMedia(product?.mediaDir)), dir = path.join(this.videoDir, 'anh-ai');
+    for (let i = 0; i < v.scenes.length; i++) {
+      const x = v.scenes[i]; if (real.has(x.media) || !x.imagePrompt || (x.aiPrompt === x.imagePrompt && fs.existsSync(x.aiFile || ''))) continue;
+      v.step = `vẽ hình ${i + 1}/${v.scenes.length}`; s.save();
+      try { const r = await this.gemini.scene(x.imagePrompt); fs.mkdirSync(dir, { recursive: true });
+        x.aiFile = path.join(dir, `${v.id}-${i + 1}.${/png/.test(r.mime) ? 'png' : /webp/.test(r.mime) ? 'webp' : 'jpg'}`); x.aiPrompt = x.imagePrompt; fs.writeFileSync(x.aiFile, r.buf); s.save(); }
+      catch (e) { s.log(`Không tạo được hình bằng Gemini, dùng nền chữ: ${e.message}`, 'canhbao'); return; }
+    }
+  }
+  async kitImage(id, which) {
+    const c = this.store.must('channels', id); if (!c.kit) throw new Error('Anh soạn bộ nhận diện trước.');
+    const r = await this.gemini.image(which === 'cover' ? c.kit.coverPrompt : c.kit.avatarPrompt, which === 'cover' ? '16:9' : '1:1'), dir = path.join(this.videoDir, 'nhan-dien'); fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, `${c.code || c.id}-${which === 'cover' ? 'anh-bia' : 'dai-dien'}-${Date.now()}.${/png/.test(r.mime) ? 'png' : 'jpg'}`); fs.writeFileSync(f, r.buf); return f;
+  }
+  approve(id) {
+    const s = this.store, v = s.must('videos', id), c = s.must('channels', v.channelId);
+    if (!v.file || !fs.existsSync(v.file)) throw new Error('Video chưa dựng xong.');
+    if (!['choduyet', 'loi'].includes(v.status)) throw new Error('Video này không ở trạng thái chờ duyệt.');
+    let at = v.scheduledAt; if (!at || at < Date.now()) at = R.nextSlot(c, s.data.videos);
+    if (!at) throw new Error('Kênh chưa có khung giờ đăng.');
+    s.update('videos', id, { status: 'dalich', scheduledAt: at, error: '' }); this.fanout(v, c); return v;
+  }
+  // Duyệt một lần, xếp lịch cho các trang cùng hệ kênh trên nền tảng khác.
+  fanout(v, c) {
+    const s = this.store; if (!c.code || v.cloneOf) return;
+    for (const o of s.data.channels.filter(o => o.code === c.code && o.id !== c.id && o.platform !== c.platform && !s.data.videos.some(x => x.file === v.file && x.channelId === o.id)))
+      s.add('videos', { cloneOf: v.id, external: true, channelId: o.id, productId: v.productId, kind: v.kind, title: v.title, caption: v.caption, hashtags: v.hashtags, pinned: v.pinned, aiVoice: v.aiVoice, aiImage: v.aiImage, file: v.file, seconds: v.seconds, scenes: [], status: 'dalich', scheduledAt: R.nextSlot(o, s.data.videos) });
+  }
+  // Sửa, bỏ duyệt hoặc dựng lại bản chính thì rút các bản sao chưa đăng.
+  dropClones(id) { const s = this.store; s.data.videos = s.data.videos.filter(v => !(v.cloneOf === id && ['dalich', 'chotay'].includes(v.status))); s.save(); }
+
+  sisterFor(c) {
+    const s = this.store, n = s.data.settings.crossEvery, others = s.data.channels.filter(x => x.id !== c.id && R.isHttp(x.url));
+    const count = s.data.videos.filter(v => v.channelId === c.id && v.publishedAt).length;
+    return n > 0 && others.length && (count + 1) % n === 0 ? others[Math.floor(count / n) % others.length] : null;
+  }
+  async publish(v) {
+    const s = this.store, c = s.must('channels', v.channelId);
+    const caption = R.buildCaption(v, c, s.data.settings, this.sisterFor(c));
+    const product = v.productId && s.get('products', v.productId);
+    const link = this.canLink(v, c) ? 'cho' : 'khong';
+    if (product && v.kind !== 'giatri' && product.link && !R.isRealLink(product.link)) s.log(`${product.name} đang dùng link mẫu DEMO nên app không gắn link.`, 'canhbao');
+    if (!this.connected(c)) {
+      s.update('videos', v.id, { status: 'chotay', finalCaption: caption, link });
+      s.log(`Đến giờ đăng "${v.title}" lên ${c.name}. Kênh này cần anh đăng tay.`, 'canhbao');
+      this.notify('Đến giờ đăng video', `${c.name}: ${v.title}`); return;
+    }
+    s.update('videos', v.id, { status: 'dangdang', finalCaption: caption });
+    try {
+      const r = await this.fb().publishReel(c.pageId, this.token(c), v.file, caption, id => s.update('videos', v.id, { postId: id }));
+      this.markPosted(v.id, r.url, { postId: r.id, link });
+    } catch (e) {
+      s.update('videos', v.id, { status: 'loi', error: e.message + (v.postId ? ' (File đã tải lên, hãy kiểm tra Page trước khi đăng lại.)' : '') });
+      s.log(`Đăng "${v.title}" thất bại: ${e.message}`, 'loi'); this.notify('Đăng video thất bại', v.title);
+    }
+  }
+  markPosted(id, url, extra = {}) {
+    const s = this.store, v = s.must('videos', id), c = s.must('channels', v.channelId);
+    s.update('videos', id, { status: 'dadang', url, publishedAt: Date.now(), error: '', ...extra });
+    c.stats.posts = (c.stats.posts || 0) + 1; c.stats.firstPostAt ||= Date.now();
+    s.log(`Đã đăng "${v.title}" lên ${c.name}.`);
+    if (this.ws.root) { try { this.ws.logPublished(v, c, v.productId && s.get('products', v.productId)); this.ws.statuses(); } catch (e) { s.log(`Bài đã đăng nhưng chưa ghi được vào thư mục làm việc: ${e.message}`, 'loi'); } }
+  }
+  async attachLinks(now) {
+    const s = this.store;
+    for (const v of s.data.videos.filter(v => v.status === 'dadang' && v.link === 'cho' && v.postId && now - v.publishedAt > 2 * R.PHUT && now >= (v.linkRetryAt || 0))) {
+      const c = s.get('channels', v.channelId), p = s.get('products', v.productId);
+      if (!c || !p || !this.connected(c)) continue;
+      s.update('videos', v.id, { link: 'danggui' });
+      try { const r = await this.fb().comment(v.postId, this.token(c), R.linkComment(p, s.data.settings, v.pinned)); s.update('videos', v.id, { link: 'dagan', linkCommentId: r.id }); s.log(`Đã gắn link sản phẩm vào "${v.title}".`); }
+      catch (e) {
+        // Chỉ thử lại khi Facebook trả lời rõ là lỗi. Mất mạng giữa chừng thì không chắc, để anh kiểm tra.
+        const n = (v.linkTries || 0) + 1, retry = e.status && n < 5;
+        s.update('videos', v.id, { link: retry ? 'cho' : 'loi', linkTries: n, linkRetryAt: now + n * 10 * R.PHUT, linkError: e.message });
+        if (!retry) s.log(`Không gắn được link vào "${v.title}": ${e.message}`, 'loi');
+      }
+    }
+  }
+
+  // ---- Bình luận ----
+  async syncComments(now = Date.now()) {
+    const s = this.store;
+    for (const c of s.data.channels.filter(c => this.connected(c))) {
+      try {
+        for (const v of s.data.videos.filter(v => v.channelId === c.id && v.postId && v.status === 'dadang' && now - v.publishedAt < 30 * R.NGAY)) {
+          for (const m of await this.fb().comments(v.postId, this.token(c))) {
+            if (!m.message || m.from?.id === c.pageId || m.id === v.linkCommentId || s.get('comments', m.id)) continue;
+            const replied = (m.comments?.data || []).some(x => x.from?.id === c.pageId);
+            s.data.comments.push({ id: m.id, channelId: c.id, videoId: v.id, from: m.from?.name || 'Người xem', text: m.message.slice(0, 1500), t: Date.parse(m.created_time) || now, status: replied ? 'datraloi' : 'moi' });
+          }
+        }
+      } catch (e) { s.log(`Không đọc được bình luận của ${c.name}: ${e.message}`, 'loi'); }
+    }
+    s.save();
+  }
+  async draftReplies() {
+    const s = this.store;
+    for (const c of s.data.channels) {
+      const news = s.data.comments.filter(x => x.channelId === c.id && x.status === 'moi').slice(0, 25);
+      if (!news.length) continue;
+      const items = news.map(x => { const v = s.get('videos', x.videoId), p = v?.productId && s.get('products', v.productId);
+        return { id: x.id, tu: x.from, binhLuan: x.text, video: v?.title || '', sanPham: p ? { ten: p.name, thongTin: p.notes, gia: p.price } : null, linkDaGan: v?.link === 'dagan' }; });
+      const out = await this.claude.replies({ channel: c, items });
+      const byId = new Map(out.items.map(i => [i.id, i]));
+      for (const x of news) {
+        const r = byId.get(x.id);
+        if (!r) { Object.assign(x, { status: 'cannguoi', draft: '', reason: 'Claude chưa xử lý được' }); continue; }
+        Object.assign(x, { draft: r.reply, reason: r.reason, status: r.action === 'bo_qua' ? 'boqua' : r.action === 'can_nguoi' || !R.safeReply(r.reply) ? 'cannguoi' : 'choduyet' });
+      }
+      const need = news.filter(x => x.status === 'cannguoi').length;
+      if (need) this.notify('Có bình luận cần anh xem', `${c.name}: ${need} bình luận`);
+      s.log(`Đã soạn trả lời cho ${news.length} bình luận của ${c.name}.`);
+    }
+  }
+  async sendReply(id, text, auto = false) {
+    const s = this.store, x = s.must('comments', id), c = s.must('channels', x.channelId), msg = (text ?? x.draft ?? '').trim();
+    if (!msg) throw new Error('Câu trả lời đang trống.');
+    if (!['moi', 'choduyet', 'cannguoi'].includes(x.status)) throw new Error('Bình luận này đã được xử lý.');
+    const token = this.token(c), old = x.status;
+    s.update('comments', id, { status: 'danggui', draft: msg });
+    try { await this.fb().comment(id, token, msg); s.update('comments', id, { status: 'datraloi', repliedAt: Date.now(), auto }); }
+    catch (e) { s.update('comments', id, { status: e.status ? old : 'cannguoi', reason: e.message }); throw e; }
+  }
+  async autoReplies(now = Date.now()) {
+    const s = this.store; let room = 20 - s.data.comments.filter(x => x.auto && now - (x.repliedAt || 0) < R.GIO).length;
+    for (const x of s.data.comments.filter(x => x.status === 'choduyet')) {
+      if (room <= 0) break;
+      const c = s.get('channels', x.channelId); if (!c?.autoReply || !this.connected(c)) continue;
+      try { await this.sendReply(x.id, undefined, true); room--; }
+      catch (e) { s.update('comments', x.id, { status: 'cannguoi', reason: e.message }); s.log(`Trả lời bình luận lỗi: ${e.message}`, 'loi'); break; }
+    }
+  }
+
+  // ---- Số liệu ----
+  snapshotDay(c, now) {
+    c.history ||= []; const d = R.dayKey(now); if (c.history.at(-1)?.day === d) return;
+    c.history.push({ day: d, t: now, followers: c.stats.followers || 0, views: c.stats.views || 0 }); c.history = c.history.slice(-730);
+  }
+  async syncStats(now = Date.now()) {
+    const s = this.store;
+    for (const c of s.data.channels) {
+      if (!this.connected(c)) { this.snapshotDay(c, now); continue; }
+      const before = R.linkEligibility(c, now).ok;
+      try {
+        c.stats.followers = await this.fb().followers(c.pageId, this.token(c));
+        for (const v of s.data.videos.filter(v => v.channelId === c.id && v.postId && v.status === 'dadang' && now - v.publishedAt < 90 * R.NGAY)) {
+          const n = await this.fb().views(v.postId, this.token(c)); if (n != null) v.views = n;
+        }
+        c.stats.views = s.data.videos.filter(v => v.channelId === c.id).reduce((a, v) => a + (v.views || 0), 0);
+        c.stats.updatedAt = now; this.snapshotDay(c, now);
+      } catch (e) { s.log(`Không đọc được số liệu ${c.name}: ${e.message}`, 'loi'); }
+      if (!before && R.linkEligibility(c, now).ok) { s.log(`${c.name} đã đủ điều kiện gắn link sản phẩm.`); this.notify('Kênh đủ điều kiện gắn link', c.name); }
+    }
+    s.save();
+  }
+
+  // ---- Tự lái ----
+  async fillQueue(now = Date.now()) {
+    const s = this.store;
+    for (const c of s.data.channels.filter(c => c.autoContent && c.topic)) {
+      const mine = s.data.videos.filter(v => v.channelId === c.id);
+      const queued = mine.filter(v => ['dangdung', 'choduyet', 'dalich'].includes(v.status)).length;
+      if (queued >= c.slots.length * s.data.settings.queueDays) continue;
+      if (mine.filter(v => v.status === 'loi' && now - v.createdAt < R.NGAY).length >= 3) continue; // lỗi liên tục thì dừng, khỏi tốn tiền
+      const ready = this.freshFinals(c)[0]; // ưu tiên video anh đã làm sẵn
+      if (ready) { await this.createPack({ channelId: c.id, productId: ready.product.id, file: ready.file }); return; }
+      const ps = this.productsFor(c).filter(p => !p.code || (p.status !== 'DRAFT' && video.listMedia(p.mediaDir).length));
+      const lastUse = p => Math.max(0, ...mine.filter(v => v.productId === p.id).map(v => v.createdAt));
+      const p = ps.sort((a, b) => lastUse(a) - lastUse(b))[0]; // sản phẩm lâu chưa làm nhất
+      await this.createVideo({ channelId: c.id, productId: p?.id });
+      return; // mỗi lượt một video
+    }
+  }
+  async tick(now = Date.now()) {
+    if (this.busy) return; this.busy = true;
+    const s = this.store, step = async (name, f) => { try { await f(); } catch (e) { const m = `${name}: ${e.message}`; if (this.lastErr !== m) { this.lastErr = m; s.log(m, 'loi'); } } };
+    try {
+      await step('Thư mục làm việc', () => this.ws.sync());
+      // Bài đã duyệt luôn được đăng đúng giờ, kể cả khi tắt Tự lái.
+      await step('Đăng bài', async () => {
+        const { publish, reschedule } = R.duePosts(s.data, now);
+        for (const v of reschedule) { const c = s.get('channels', v.channelId); s.update('videos', v.id, { scheduledAt: R.nextSlot(c, s.data.videos, now) }); s.log(`"${v.title}" trễ quá 12 giờ, đã xếp lại lịch.`, 'canhbao'); }
+        for (const v of publish) await this.publish(v);
+      });
+      await step('Gắn link', () => this.attachLinks(now));
+      if (now - this.last.stats > 3 * R.GIO) { this.last.stats = now; await step('Số liệu', () => this.syncStats(now)); }
+      if (s.data.settings.autopilot && s.secrets.anthropic) {
+        if (now - this.last.comments > 10 * R.PHUT) { this.last.comments = now;
+          await step('Đọc bình luận', () => this.syncComments(now)); await step('Soạn trả lời', () => this.draftReplies()); await step('Gửi trả lời', () => this.autoReplies(now)); }
+        if (now - this.last.content > 5 * R.PHUT) { this.last.content = now; await step('Làm nội dung', () => this.fillQueue(now)); }
+      }
+    } finally { this.busy = false; }
+  }
+}
+module.exports = { Engine };

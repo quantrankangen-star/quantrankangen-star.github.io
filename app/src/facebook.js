@@ -1,0 +1,71 @@
+const fs = require('fs');
+
+class Facebook {
+  constructor({ version = 'v26.0', graph = 'https://graph.facebook.com', fetchImpl = fetch } = {}) {
+    this.root = `${graph}/${version}`; this.fetch = fetchImpl;
+  }
+  // Token luôn nằm trong header, không bao giờ nằm trên URL (tránh lọt vào nhật ký).
+  async call(method, p, token, params) {
+    let url = p.startsWith('http') ? p : `${this.root}/${p}`;
+    const opt = { method, headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60000) };
+    if (method === 'GET') { if (params) url += '?' + new URLSearchParams(params); }
+    else opt.body = new URLSearchParams(params || {});
+    return this.parse(await this.fetch(url, opt));
+  }
+  async parse(res) {
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || j.error) {
+      const e = new Error(`Facebook báo lỗi: ${j.error?.message || 'HTTP ' + res.status}`);
+      e.code = j.error?.code; e.status = res.status; throw e;
+    }
+    return j;
+  }
+  async longLived(appId, appSecret, userToken) {
+    const j = await this.parse(await this.fetch(`${this.root}/oauth/access_token`, {
+      method: 'POST', signal: AbortSignal.timeout(60000),
+      body: new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: appId, client_secret: appSecret, fb_exchange_token: userToken }),
+    }));
+    return j.access_token;
+  }
+  async pages(userToken) {
+    const out = []; let after;
+    do {
+      const j = await this.call('GET', 'me/accounts', userToken, { fields: 'id,name,link,access_token,followers_count', limit: 100, ...(after && { after }) });
+      out.push(...(j.data || [])); after = j.paging?.next ? j.paging.cursors?.after : null;
+    } while (after && out.length < 1000);
+    return out;
+  }
+  async publishReel(pageId, token, file, description, onUploaded) {
+    const start = await this.call('POST', `${pageId}/video_reels`, token, { upload_phase: 'start' });
+    const size = fs.statSync(file).size;
+    await this.parse(await this.fetch(start.upload_url, {
+      method: 'POST', body: fs.readFileSync(file), signal: AbortSignal.timeout(15 * 60000),
+      headers: { Authorization: `OAuth ${token}`, offset: '0', file_size: String(size) },
+    }));
+    // Từ đây trở đi bài có thể đã lên: báo cho engine ghi lại mã video trước.
+    onUploaded?.(start.video_id);
+    await this.call('POST', `${pageId}/video_reels`, token, { upload_phase: 'finish', video_id: start.video_id, video_state: 'PUBLISHED', description });
+    return { id: start.video_id, url: `https://www.facebook.com/reel/${start.video_id}` };
+  }
+  comment(objectId, token, message) { return this.call('POST', `${objectId}/comments`, token, { message }); }
+  async comments(videoId, token) {
+    const out = []; let after;
+    do {
+      const j = await this.call('GET', `${videoId}/comments`, token, {
+        fields: 'id,message,created_time,from,comments.limit(25){from}', order: 'reverse_chronological', limit: 100, ...(after && { after }) });
+      out.push(...(j.data || [])); after = j.paging?.next ? j.paging.cursors?.after : null;
+    } while (after && out.length < 300);
+    return out;
+  }
+  async followers(pageId, token) { return (await this.call('GET', pageId, token, { fields: 'followers_count' })).followers_count || 0; }
+  // Meta hay đổi tên chỉ số; thử lần lượt, trả null nếu không đọc được (không bịa số 0).
+  async views(videoId, token) {
+    try { const j = await this.call('GET', videoId, token, { fields: 'views' }); if (Number.isFinite(j.views)) return j.views; } catch {}
+    try {
+      const j = await this.call('GET', `${videoId}/video_insights`, token, { metric: 'blue_reels_play_count' });
+      const n = j.data?.[0]?.values?.[0]?.value; if (Number.isFinite(n)) return n;
+    } catch {}
+    return null;
+  }
+}
+module.exports = { Facebook };

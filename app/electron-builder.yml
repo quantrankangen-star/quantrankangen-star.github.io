@@ -1,0 +1,21 @@
+appId: io.github.factoryuploader.trolykenh
+productName: Tro Ly Kenh
+electronLanguages: [vi, en-US]
+directories: { output: dist }
+files:
+  - src/**/*
+  - package.json
+  - "!node_modules/@ffmpeg-installer/**"
+extraResources:
+  - { from: node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe, to: ffmpeg/ffmpeg.exe }
+  - { from: HUONG-DAN.md, to: HUONG-DAN.md }
+win:
+  icon: src/ui/icon.png
+  target: [{ target: zip, arch: [x64] }]
+  artifactName: TroLyKenh-${version}-win-x64.${ext}
+  signAndEditExecutable: true
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: Trợ Lý Kênh
+  artifactName: TroLyKenh-Setup-${version}.${ext}
