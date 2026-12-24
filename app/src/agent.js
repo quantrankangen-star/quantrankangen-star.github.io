@@ -23,6 +23,7 @@ function tools(engine, confirm) {
         tuLamVideo: c.autoContent, tuDang: c.autoPost, tuTraLoi: c.autoReply, binhLuanChoDuyet: s.data.comments.filter(x => x.channelId === c.id && x.status === 'choduyet').length, binhLuanCanNguoi: s.data.comments.filter(x => x.channelId === c.id && x.status === 'cannguoi').length })),
       sanPham: s.data.products.filter(p => !p.hidden).map(p => ({ id: p.id, ma: p.code, heKenh: p.channelCode, trangThai: p.status, ten: p.name, coLinkThat: R.isRealLink(p.link), soFileHinh: listMedia(p.mediaDir).length })),
       video: s.data.videos.filter(v => v.status !== 'dadang').slice(-40).map(v => ({ id: v.id, kenh: v.channelId, tieuDe: v.title, trangThai: v.status, gioDang: v.scheduledAt && new Date(v.scheduledAt).toString(), loi: v.error || undefined })),
+      videoTotNhat30Ngay: R.topVideos(s.data.videos).map(v => ({ tieuDe: v.title, kenh: v.channelId, luotXem: v.views })),
       loiGanDay: s.data.log.filter(l => l.level === 'loi').slice(0, 8).map(l => l.text),
     })),
     t('tao_ho_so_kenh', 'Tạo hồ sơ kênh trong app và soạn bộ nhận diện (tên, mô tả, ý tưởng tuần đầu). Không tạo tài khoản trên mạng xã hội.',

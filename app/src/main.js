@@ -21,7 +21,7 @@ const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in (o || {})).ma
 function snapshot() {
   const d = store.data;
   return { settings: d.settings, kinds: R.KINDS, channels: d.channels.map(c => ({ ...c, history: undefined, stock: engine.stock(c), week: R.weekly(c, d.videos, d.comments), nextKind: R.nextKind(c, d.videos), connected: engine.connected(c), link: R.linkEligibility(c) })), products: d.products.filter(p => !p.hidden).map(p => ({ ...p, ...engine.ws.counts(p), files: engine.ws.finals(p), realLink: R.isRealLink(p.link), media: listMedia(p.mediaDir).length })),
-    videos: d.videos.slice(-400), comments: d.comments.slice(-400), log: d.log.slice(0, 200), spent: claude.spentToday(), crossDone: d.crossDone,
+    top: R.topVideos(d.videos), videos: d.videos.slice(-400), comments: d.comments.slice(-400), log: d.log.slice(0, 200), spent: claude.spentToday(), crossDone: d.crossDone,
     has: { anthropic: !!store.secrets.anthropic, google: !!store.secrets.google, gemini: gemini.ready }, geminiToday: gemini.imagesToday(), version: app.getVersion() };
 }
 

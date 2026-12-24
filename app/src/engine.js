@@ -70,7 +70,7 @@ class Engine {
     const s = this.store, c = s.must('channels', channelId), product = productId ? s.must('products', productId) : null;
     const recent = s.data.videos.filter(v => v.channelId === c.id).slice(-25).map(v => v.title);
     kind = R.KINDS[kind] ? kind : R.nextKind(c, s.data.videos);
-    const sc = await this.claude.script({ kind, channel: c, product, media: video.listMedia(product?.mediaDir), recent, note });
+    const sc = await this.claude.script({ best: R.topVideos(s.data.videos, c.id).map(v => ({ tieuDe: v.title, luotXem: v.views })), kind, channel: c, product, media: video.listMedia(product?.mediaDir), recent, note });
     if (!sc.scenes.length) throw new Error('Kịch bản không có cảnh nào, anh thử lại.');
     const v = s.add('videos', { channelId, productId: productId || '', kind, ...sc, scenes: sc.scenes.slice(0, 12), status: 'nhap' });
     s.log(`Đã viết kịch bản "${v.title}" cho ${c.name}.`);

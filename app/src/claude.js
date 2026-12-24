@@ -72,13 +72,14 @@ Tên file video: ${fileName || 'chưa có'}
 Bài gần đây, tránh trùng ý: ${JSON.stringify(recent)}
 Yêu cầu thêm: ${note || 'không'}`);
   }
-  script({ channel, product, media, recent, note, kind }) {
+  script({ channel, product, media, recent, note, kind, best = [] }) {
     return this.ask(Script, `Viết kịch bản một video dọc 25-45 giây, 5-7 cảnh. Cảnh 1 phải giữ người xem trong 2 giây đầu. Mục tiêu là được xem hết và có bình luận; kết bằng một câu hỏi thật.
 Mỗi cảnh chọn "media" từ danh sách file bên dưới (đoán nội dung theo tên file), không có file hợp thì để rỗng. Không đặt link trong lời đọc hay caption.
 Loại nội dung: ${LOAI[kind]}
 Kênh: ${JSON.stringify({ ten: channel.name, chuDe: channel.topic, khach: channel.audience, giong: channel.tone, gocTiepCan: channel.hook, truCot: channel.kit?.pillars })}
 Sản phẩm: ${product ? JSON.stringify({ ten: product.name, thongTin: product.notes, gia: product.price }) : 'không có, làm nội dung hữu ích đúng chủ đề kênh'}
 File hình có sẵn: ${JSON.stringify(media)}
+Video nhiều lượt xem nhất của kênh, học cách mở đầu nhưng không lặp ý: ${JSON.stringify(best)}
 Video gần đây, tránh trùng ý: ${JSON.stringify(recent)}
 Yêu cầu thêm: ${note || 'không'}`);
   }

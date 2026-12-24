@@ -64,6 +64,8 @@ function weekly(channel, videos, comments, now = Date.now()) {
   return { posts: videos.filter(v => v.channelId === channel.id && v.publishedAt > from).length, comments: comments.filter(c => c.channelId === channel.id && c.t > from).length,
     views: base ? Math.max(0, (s.views || 0) - base.views) : null, followers: base ? (s.followers || 0) - base.followers : null };
 }
+// Video nhiều lượt xem nhất trong 30 ngày.
+const topVideos = (videos, channelId, n = 5, now = Date.now()) => videos.filter(v => v.status === 'dadang' && v.views > 0 && now - v.publishedAt < 30 * NGAY && (!channelId || v.channelId === channelId)).sort((a, b) => b.views - a.views).slice(0, n);
 // Link mẫu trong file CSV (DEMO_...) không bao giờ được đăng.
 const isRealLink = u => isHttp(u) && !/DEMO/i.test(u);
 
@@ -92,4 +94,4 @@ function costUsd(model, u = {}) {
 }
 const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-module.exports = { KINDS, nextKind, weekly, isRealLink, linkEligibility, nextSlot, duePosts, buildCaption, linkComment, safeReply, isHttp, costUsd, dayKey, PRICES, PHUT, GIO, NGAY };
+module.exports = { KINDS, topVideos, nextKind, weekly, isRealLink, linkEligibility, nextSlot, duePosts, buildCaption, linkComment, safeReply, isHttp, costUsd, dayKey, PRICES, PHUT, GIO, NGAY };

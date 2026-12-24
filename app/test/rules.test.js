@@ -47,6 +47,10 @@ test('tỷ lệ 60/30/10', () => {
   for (let i = 0; i < 20; i++) vs.push({ channelId: 'c', kind: R.nextKind(c, vs) });
   const n = k => vs.filter(v => v.kind === k).length; assert.deepEqual([n('giatri'), n('review'), n('chotdon')], [12, 6, 2]);
 });
+test('video tốt nhất', () => {
+  const v = (id, views, d) => ({ id, views, channelId: 'c', status: 'dadang', publishedAt: now - d * R.NGAY });
+  assert.deepEqual(R.topVideos([v('a', 5, 1), v('b', 9, 2), v('cu', 99, 40), v('0', 0, 1)], 'c', 5, now).map(x => x.id), ['b', 'a']);
+});
 test('CSV dấu chấm phẩy và dấu nháy', () => {
   const { parseCsv, toCsv } = require('../src/workspace'), t = parseCsv('\ufeffa;b;c;d\r\n1;"x;""y""\nz";;4\r\n');
   assert.equal(t.rows[0].b, 'x;"y"\nz'); assert.deepEqual(parseCsv(toCsv(t)), t);
