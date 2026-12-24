@@ -1,4 +1,7 @@
 const fs = require('fs');
+const REEL = ['fb_reels_total_plays', 'post_impressions_unique', 'post_video_avg_time_watched', 'post_video_followers', 'post_video_likes_by_reaction_type', 'post_video_social_actions'];
+const PAGE = ['page_total_media_view_unique', 'page_views_total', 'page_daily_unfollows_unique'];
+const hongMetric = new Set(); // chỉ số Meta đã bỏ, khỏi hỏi lại đến khi mở lại app
 
 class Facebook {
   constructor({ version = 'v27.0', graph = 'https://graph.facebook.com', fetchImpl = fetch } = {}) {
@@ -65,6 +68,28 @@ class Facebook {
     return out;
   }
   async followers(pageId, token) { return (await this.call('GET', pageId, token, { fields: 'followers_count' })).followers_count || 0; }
+  async insights(path, token, names, params = {}) {
+    const ask = async L => Object.fromEntries((await this.call('GET', path, token, { ...params, metric: L.join(',') })).data?.map(d => [d.name, d.values?.at(-1)?.value]) || []);
+    const L = names.filter(n => !hongMetric.has(n)); if (!L.length) return {};
+    try { return await ask(L); } catch (e) {
+      // Một chỉ số bị bỏ làm hỏng cả lượt đọc: dò từng cái, bỏ đúng cái hỏng.
+      if (e.code !== 100 || !/metric/i.test(e.message)) throw e;
+      if (L.length === 1) { hongMetric.add(L[0]); return {}; }
+      const out = {}; for (const n of L) Object.assign(out, await this.insights(path, token, [n], params)); return out;
+    }
+  }
+  // Số liệu chi tiết của một Reels. Chỉ số nào không đọc được thì bỏ trống.
+  async reel(videoId, token) {
+    const r = await this.insights(`${videoId}/video_insights`, token, REEL, { period: 'lifetime' }), num = x => Number.isFinite(x) ? x : undefined, obj = x => x && typeof x === 'object';
+    const act = k => obj(r.post_video_social_actions) ? Object.entries(r.post_video_social_actions).filter(([n]) => k.test(n)).reduce((a, [, n]) => a + n, 0) : undefined, li = r.post_video_likes_by_reaction_type;
+    return { plays: num(r.fb_reels_total_plays), reach: num(r.post_impressions_unique), avgSec: Number.isFinite(r.post_video_avg_time_watched) ? r.post_video_avg_time_watched / 1000 : undefined, follows: num(r.post_video_followers),
+      likes: obj(li) ? Object.values(li).reduce((a, b) => a + b, 0) : num(li), comments: act(/comment/i), shares: act(/share/i) };
+  }
+  // Số liệu cả Page theo 7 và 28 ngày. Facebook chỉ trả khi Page có từ 100 lượt thích.
+  async page(pageId, token) {
+    const out = {}; for (const period of ['week', 'days_28']) { const r = await this.insights(`${pageId}/insights`, token, PAGE, { period }), n = k => Number.isFinite(r[k]) ? r[k] : undefined; out[period] = { viewers: n(PAGE[0]), visits: n(PAGE[1]), unfollows: n(PAGE[2]) }; }
+    return out;
+  }
   // Meta hay đổi tên chỉ số; thử lần lượt, trả null nếu không đọc được (không bịa số 0).
   async views(videoId, token) {
     try { const j = await this.call('GET', videoId, token, { fields: 'views' }); if (Number.isFinite(j.views)) return j.views; } catch {}

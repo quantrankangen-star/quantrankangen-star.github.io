@@ -37,34 +37,42 @@ html{scroll-padding-top:24px}
 <body>
 <main>
 <h1>Privacy Policy — Factory Uploader</h1>
-<p class="meta">Effective date: 3 December 2026 · Last updated: 3 December 2026</p>
+<p class="meta">Effective date: 24 December 2026 · Last updated: 24 December 2026</p>
 <nav aria-label="Sections"><a href="#en">English</a><a href="#deletion">Data deletion</a><a href="#vi">Tiếng Việt</a></nav>
 
 <section id="en">
 <h2>English</h2>
-<p>Factory Uploader ("the App") is a private tool used by one individual content creator in Viet Nam ("the Operator") to publish the Operator's own videos to the Operator's own social media accounts. This policy explains what data the App accesses, why, and how it is handled.</p>
+<p>Factory Uploader ("the App") is a private tool used by one individual content creator in Viet Nam ("the Operator") to publish the Operator's own videos to the Operator's own social media accounts, answer comments on them and report on their performance. It runs as a desktop program (named "Trợ Lý Kênh") on the Operator's own computer. This policy explains what data the App accesses, why, and how it is handled.</p>
 
 <h3>1. Data the App accesses</h3>
 <table class="stack">
 <thead><tr><th>Platform</th><th>Data</th><th>Purpose</th></tr></thead>
 <tbody>
 <tr><td>TikTok</td><td>Basic profile (open ID, display name, avatar); access token</td><td>Identify the connected account; upload videos to drafts or publish them</td></tr>
-<tr><td>Facebook</td><td>Page ID, Page name, Page access token, posts, comments and Page insights</td><td>Publish Reels and posts; read and reply to comments after the Operator approves each reply; weekly performance reports</td></tr>
+<tr><td>Facebook</td><td>Page ID, Page name, Page access token, posts, public comments with the commenter's display name, and Page and video insights (totals such as followers, views, reach, watch time, reactions, comments and shares)</td><td>Publish Reels and posts; read and reply to comments after the Operator approves each reply; performance reports for each channel</td></tr>
 <tr><td>Instagram</td><td>Professional account ID, media and insights</td><td>Publish Reels; performance reports</td></tr>
 <tr><td>YouTube</td><td>Channel ID, uploaded video metadata</td><td>Upload and schedule videos</td></tr>
 </tbody>
 </table>
-<p>The App does not collect data from viewers or followers beyond what each platform shows on the Operator's own posts (for example, the text of public comments, so the Operator can reply). It does not use cookies or tracking on any website.</p>
+<p>The App does not collect data from viewers or followers beyond what each platform shows on the Operator's own posts (for example, the text of public comments, so the Operator can reply). Insights are totals; they do not identify individual viewers. The App does not use cookies or tracking on any website.</p>
 
 <h3>2. How data is stored</h3>
 <ul>
-<li>Access tokens and the App's working data are stored only on the Operator's own computer, inside a local automation tool (n8n) that is not reachable from the internet.</li>
+<li>The App keeps its working data only on the Operator's own computer. It has no server of its own and cannot be reached from the internet. Some content is sent to the service providers in section 3 for processing.</li>
+<li>Access tokens and API keys are encrypted with the Operator's operating system account.</li>
+<li>Comments, with the commenter's display name, are deleted from the App 12 months after they were written.</li>
 <li>Videos and captions are files the Operator created; they are kept on the same computer.</li>
 <li>Statistics are kept for up to 24 months for the Operator's own reports, then deleted.</li>
 </ul>
 
 <h3>3. Sharing</h3>
-<p>The App does not sell, rent or share any data with third parties. Data is sent only to the platform it belongs to (for example, a video is sent to TikTok when it is uploaded to TikTok).</p>
+<p>The App does not sell or rent data, and does not share it for advertising. Data is sent only to:</p>
+<ul>
+<li><strong>The platform it belongs to.</strong> For example, a video is sent to TikTok when it is uploaded to TikTok.</li>
+<li><strong>Anthropic (Claude), an AI service provider.</strong> The text of comments, with the title of the video and the product it is about, is sent to Claude to draft replies for the Operator. The App does not send the commenter's name, profile or comment ID; if a comment's own text contains personal details, those are part of the text sent. Claude also receives the Operator's channel and product information and performance totals, to write scripts and summarise reports.</li>
+<li><strong>Google (Gemini and Text-to-Speech), if the Operator turns them on.</strong> Image descriptions and narration text for the Operator's videos are sent to create pictures and voice-over. The App does not send comments to Google.</li>
+</ul>
+<p>These providers process the data on their own servers, which may be outside Viet Nam, and may keep it for a limited time under their own terms: <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, <a href="https://policies.google.com/privacy">Google</a>.</p>
 
 <h3>4. Children</h3>
 <p>The App is not directed at children and is used only by the Operator, who is an adult. Content made for families is published with each platform's audience settings, such as YouTube's "made for kids" setting.</p>
@@ -79,7 +87,7 @@ html{scroll-padding-top:24px}
 <li><strong>Facebook and Instagram:</strong> Settings → Business integrations (or Apps and websites) → Factory Uploader → Remove.</li>
 <li><strong>YouTube:</strong> myaccount.google.com/permissions → Factory Uploader → Remove access.</li>
 </ul>
-<p>When access is removed, the stored token stops working at once. To have all remaining data about you deleted from the Operator's computer, send a request to the contact below; it is completed within 30 days and confirmed by reply.</p>
+<p>When access is removed, the stored token stops working at once. To have all remaining data about you deleted from the Operator's computer, send a request to the contact below with the display name you commented under; it is completed within 30 days and confirmed by reply. For up to 60 days the App keeps only the ID of each deleted comment, so that it is not downloaded again. The comment itself stays on Facebook until you delete it there.</p>
 
 <h3>7. Changes</h3>
 <p>The Operator may update this policy. The effective date at the top of this page shows when it last changed.</p>
@@ -90,29 +98,37 @@ html{scroll-padding-top:24px}
 
 <section id="vi" lang="vi">
 <h2>Tiếng Việt</h2>
-<p>Factory Uploader ("Ứng dụng") là công cụ riêng của một cá nhân sáng tạo nội dung tại Việt Nam ("Người vận hành"), dùng để đăng video của chính mình lên các tài khoản mạng xã hội của chính mình. Chính sách này giải thích Ứng dụng truy cập dữ liệu gì, để làm gì và xử lý ra sao.</p>
+<p>Factory Uploader ("Ứng dụng") là công cụ riêng của một cá nhân sáng tạo nội dung tại Việt Nam ("Người vận hành"), dùng để đăng video của chính mình lên các tài khoản mạng xã hội của chính mình, trả lời bình luận và xem báo cáo hiệu quả. Ứng dụng là phần mềm máy tính (tên "Trợ Lý Kênh") chạy trên máy của Người vận hành. Chính sách này giải thích Ứng dụng truy cập dữ liệu gì, để làm gì và xử lý ra sao.</p>
 
 <h3>1. Dữ liệu Ứng dụng truy cập</h3>
 <table class="stack">
 <thead><tr><th>Nền tảng</th><th>Dữ liệu</th><th>Mục đích</th></tr></thead>
 <tbody>
 <tr><td>TikTok</td><td>Hồ sơ cơ bản (open ID, tên hiển thị, ảnh đại diện); mã truy cập</td><td>Nhận diện tài khoản đã kết nối; đưa video vào nháp hoặc đăng</td></tr>
-<tr><td>Facebook</td><td>ID và tên Trang, mã truy cập Trang, bài viết, bình luận, số liệu Trang</td><td>Đăng Reels và bài viết; đọc và trả lời bình luận sau khi Người vận hành duyệt; báo cáo hằng tuần</td></tr>
+<tr><td>Facebook</td><td>ID và tên Trang, mã truy cập Trang, bài viết, bình luận công khai kèm tên hiển thị của người bình luận, số liệu Trang và video (số tổng như người theo dõi, lượt xem, tiếp cận, thời gian xem, cảm xúc, bình luận, chia sẻ)</td><td>Đăng Reels và bài viết; đọc và trả lời bình luận sau khi Người vận hành duyệt từng câu; báo cáo hiệu quả từng kênh</td></tr>
 <tr><td>Instagram</td><td>ID tài khoản chuyên nghiệp, nội dung và số liệu</td><td>Đăng Reels; báo cáo</td></tr>
 <tr><td>YouTube</td><td>ID kênh, thông tin video đã tải lên</td><td>Tải lên và hẹn giờ video</td></tr>
 </tbody>
 </table>
-<p>Ứng dụng không thu thập dữ liệu của người xem ngoài những gì nền tảng hiển thị trên bài đăng của Người vận hành (ví dụ nội dung bình luận công khai để trả lời). Không dùng cookie hay theo dõi trên website nào.</p>
+<p>Ứng dụng không thu thập dữ liệu của người xem ngoài những gì nền tảng hiển thị trên bài đăng của Người vận hành (ví dụ nội dung bình luận công khai để trả lời). Số liệu là số tổng, không cho biết từng người xem là ai. Không dùng cookie hay theo dõi trên website nào.</p>
 
 <h3>2. Lưu trữ</h3>
 <ul>
-<li>Mã truy cập và dữ liệu làm việc chỉ lưu trên máy tính của Người vận hành, trong công cụ tự động hoá n8n chạy nội bộ, không truy cập được từ internet.</li>
+<li>Ứng dụng chỉ lưu dữ liệu làm việc trên máy tính của Người vận hành. Ứng dụng không có máy chủ riêng và không truy cập được từ internet. Một số nội dung được gửi tới các nhà cung cấp dịch vụ ở mục 3 để xử lý.</li>
+<li>Mã truy cập và khoá API được mã hoá bằng tài khoản hệ điều hành của Người vận hành.</li>
+<li>Bình luận, kèm tên hiển thị của người bình luận, được xoá khỏi Ứng dụng sau 12 tháng kể từ ngày viết.</li>
 <li>Video và chú thích là file do Người vận hành tạo, lưu trên cùng máy.</li>
 <li>Số liệu thống kê được giữ tối đa 24 tháng cho báo cáo riêng, sau đó xoá.</li>
 </ul>
 
 <h3>3. Chia sẻ</h3>
-<p>Ứng dụng không bán, cho thuê hay chia sẻ dữ liệu với bên thứ ba. Dữ liệu chỉ gửi tới đúng nền tảng của nó (ví dụ video gửi lên TikTok khi đăng TikTok).</p>
+<p>Ứng dụng không bán, không cho thuê dữ liệu và không chia sẻ dữ liệu để quảng cáo. Dữ liệu chỉ được gửi tới:</p>
+<ul>
+<li><strong>Đúng nền tảng của dữ liệu đó.</strong> Ví dụ video được gửi lên TikTok khi đăng TikTok.</li>
+<li><strong>Anthropic (Claude), nhà cung cấp dịch vụ AI.</strong> Nội dung bình luận, kèm tiêu đề video và sản phẩm liên quan, được gửi cho Claude để soạn sẵn câu trả lời cho Người vận hành. Ứng dụng không gửi tên, trang cá nhân hay mã bình luận; nếu trong lời bình luận có thông tin cá nhân thì thông tin đó nằm trong phần nội dung được gửi. Claude cũng nhận thông tin kênh, sản phẩm và số liệu tổng của Người vận hành để viết kịch bản và tóm tắt báo cáo.</li>
+<li><strong>Google (Gemini và Text-to-Speech), nếu Người vận hành bật.</strong> Mô tả hình và lời đọc cho video của Người vận hành được gửi đi để tạo hình và giọng đọc. Ứng dụng không gửi bình luận cho Google.</li>
+</ul>
+<p>Các nhà cung cấp này xử lý dữ liệu trên máy chủ của họ, có thể đặt ngoài Việt Nam, và có thể lưu trong thời gian giới hạn theo điều khoản riêng: <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, <a href="https://policies.google.com/privacy">Google</a>.</p>
 
 <h3>4. Trẻ em</h3>
 <p>Ứng dụng không dành cho trẻ em và chỉ Người vận hành (người trưởng thành) sử dụng. Nội dung cho gia đình được đăng kèm cài đặt khán giả của từng nền tảng, như "Nội dung dành cho trẻ em" của YouTube.</p>
@@ -126,7 +142,7 @@ html{scroll-padding-top:24px}
 <li><strong>Facebook, Instagram:</strong> Cài đặt → Tiện ích tích hợp cho doanh nghiệp (hoặc Ứng dụng và trang web) → Factory Uploader → Gỡ.</li>
 <li><strong>YouTube:</strong> myaccount.google.com/permissions → Factory Uploader → Xoá quyền truy cập.</li>
 </ul>
-<p>Khi gỡ quyền, mã truy cập đã lưu ngừng hoạt động ngay. Muốn xoá toàn bộ dữ liệu còn lại về bạn trên máy của Người vận hành, hãy gửi yêu cầu tới địa chỉ liên hệ; yêu cầu được xử lý trong 30 ngày và có xác nhận.</p>
+<p>Khi gỡ quyền, mã truy cập đã lưu ngừng hoạt động ngay. Muốn xoá toàn bộ dữ liệu còn lại về bạn trên máy của Người vận hành, hãy gửi yêu cầu tới địa chỉ liên hệ, kèm tên hiển thị bạn dùng khi bình luận; yêu cầu được xử lý trong 30 ngày và có xác nhận. Trong tối đa 60 ngày, Ứng dụng chỉ giữ mã của bình luận đã xoá để không tải về lại. Bình luận trên Facebook vẫn còn cho tới khi bạn tự xoá ở đó.</p>
 
 <h3>7. Thay đổi</h3>
 <p>Người vận hành có thể cập nhật chính sách này. Ngày hiệu lực ở đầu trang cho biết lần thay đổi gần nhất.</p>

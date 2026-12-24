@@ -11,7 +11,7 @@ const ok = m => console.log('ĐẠT  ' + m);
   claude.makeClient = apiKey => new Anthropic({ apiKey, baseURL: F.url, maxRetries: 0 });
   engine.fb = () => new Facebook({ graph: F.url }); let spoken = 0;
   engine.speak = async (t, b) => { spoken++; await run(['-f', 'lavfi', '-i', 'sine=frequency=330:duration=2.6', b + '.wav']); return b + '.wav'; };
-  const js = c => win.webContents.executeJavaScript(c), media = path.join(dir, 'anh sản phẩm'); fs.mkdirSync(media);
+  const js = c => win.webContents.executeJavaScript(c).catch(e => { throw new Error(e.message + ' | ' + c); }), media = path.join(dir, 'anh sản phẩm'); fs.mkdirSync(media);
   await run(['-f', 'lavfi', '-i', 'testsrc2=s=1600x1200', '-frames:v', '1', path.join(media, 'kệ đứng.jpg')]);
   await run(['-f', 'lavfi', '-i', 'testsrc=s=640x360:d=1', '-pix_fmt', 'yuv420p', path.join(media, 'lắp kệ.mp4')]);
   F.st.script = { title: 'Bếp trọ 4m² gọn trong một buổi', caption: 'Bếp nhỏ nhưng không cần chật.', hashtags: ['bepnho', 'nhatro'], scenes: [
@@ -52,6 +52,12 @@ const ok = m => console.log('ĐẠT  ' + m);
   await engine.autoReplies(); assert.ok(!F.st.calls.some(c => c.p.endsWith('C1/comments'))); ok('phân loại bình luận, chưa bật tự trả lời thì không gửi');
   store.get('channels', cid).autoReply = true; await engine.autoReplies(); await engine.autoReplies(); assert.equal(F.st.calls.filter(c => c.p.endsWith('C1/comments')).length, 1); assert.ok(!F.st.calls.some(c => /C[23]\/comments/.test(c.p))); ok('tự trả lời đúng một lần, khiếu nại và link lạ để lại cho người');
   await engine.syncStats(); assert.equal(store.get('channels', cid).stats.views, 20000); ok('đọc số liệu');
+  const sent = JSON.stringify(F.st.claude.map(x => x.q)); assert.ok(!sent.includes('Lan <b>') && !/"C1"|\\"C1\\"/.test(sent)); ok('không gửi tên và mã người bình luận cho Claude');
+  const rep = () => api.report({ days: 28 }).find(r => r.id === cid); let rr = rep(); assert.equal(rr.engagement, 0.05); assert.equal(rr.avgSec, 4.5); assert.equal(rr.pageViewers, 8000); assert.equal(rr.newFollowers, null); assert.equal(rr.videos[0].reach, 15000);
+  F.st.noPerm = true; await api.syncStats(); assert.match(rep().insightError, /read_insights/); assert.equal(rep().videos[0].likes, 900); F.st.noPerm = false; await api.syncStats(); assert.equal(rep().insightError, ''); ok('báo cáo chi tiết từ Facebook, thiếu quyền thì báo rõ và giữ số cũ');
+  api.saveSale({ channelId: cid, day: '2026-12-23', clicks: 10, orders: '', commission: '' }); api.saveSale({ channelId: cid, day: '2026-12-23', clicks: 100, orders: 4, commission: 60000 }); assert.equal(store.data.sales.length, 1); assert.throws(() => api.saveSale({ channelId: cid, day: '2026-12-23', orders: -1 }), /Số không/);
+  api.saveStats({ id: tid, followers: 5000, views: 90000 }); assert.equal(store.get('channels', tid).history.length, 1); assert.throws(() => api.saveStats({ id: cid, followers: 1, views: 1 }), /tự đọc/);
+  const xf = api.exportReport({ days: 28 }); assert.match(fs.readFileSync(xf[0], 'utf8'), /^\ufeffKênh[,;]/); assert.match(fs.readFileSync(xf[1], 'utf8'), /Bếp trọ 4m²/); ok('nhập đơn hàng, nhập số liệu tay, xuất CSV');
 
   F.st.agentSteps = [['xem_tinh_hinh', {}], ['tao_video', { kenhId: tid, yeuCau: 'vui' }], ['tao_video', { kenhId: 'sai' }]];
   assert.equal(await api.chat('Làm 1 video cho TikTok'), 'Em làm xong rồi ạ.'); const tv = store.data.videos.find(x => x.channelId === tid); assert.equal(tv.status, 'choduyet');
@@ -96,9 +102,14 @@ const ok = m => console.log('ĐẠT  ' + m);
   assert.ok(fs.existsSync(await api.kitImage({ id: cid, which: 'avatar' }))); ok('tạo ảnh đại diện kênh');
 
   const errs = []; win.webContents.on('console-message', e => { if (e.level === 'error') errs.push(e.message); });
-  for (const t of ['chat', 'home', 'cal', 'channels', 'products', 'videos', 'comments', 'cross', 'log', 'settings']) {
+  // Số liệu mẫu 40 ngày để kiểm tra biểu đồ.
+  const demo = store.get('channels', cid), DAY = 864e5, R2 = require('../src/rules'), T0 = Date.now(); demo.history = [...Array(41)].map((_, i) => ({ day: R2.dayKey(T0 - (40 - i) * DAY), t: T0 - (40 - i) * DAY, followers: 1100 + i * 10 + (i % 5) * 4, views: Math.round(20000 * (i / 40) ** 1.6) }));
+  for (let i = 0; i < 11; i++) store.data.videos.push({ id: 'dm' + i, channelId: cid, productId: i % 2 ? pid : '', kind: ['giatri', 'review', 'giatri', 'chotdon'][i % 4], title: 'Mẹo sắp xếp bếp trọ số ' + (i + 1), status: 'dadang', hashtags: [], scenes: [], caption: '', seconds: 30, publishedAt: new Date(T0 - (i * 2 + 1) * DAY).setHours(i % 2 ? 11 : 19, 30), views: 900 + i * 310, m: { reach: 700 + i * 200, likes: 40 + i, comments: 6, shares: 3, follows: 2, avgSec: 9 + i } });
+  store.save(); for (const t of ['report', 'chat', 'home', 'cal', 'channels', 'products', 'videos', 'comments', 'cross', 'log', 'settings']) {
     await js(`document.querySelector('[data-tab=${t}]').click()`); await new Promise(r => setTimeout(r, 700));
     assert.ok(await js(`document.querySelector('#main').innerText.length>20`)); assert.ok(await js(`document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth+1`), 'tràn ngang ' + t);
+    if (t === 'report') { assert.equal(await js(`document.querySelectorAll('svg.chart').length`), 2); if (shots) for (const [i, y] of [[1, 0], [2, 650], [3, 1300], [4, 2000]]) { await js(`document.querySelector('#main').scrollTop=${y}`); await new Promise(r => setTimeout(r, 300)); fs.writeFileSync(path.join(shots, `report${i}.png`), (await win.webContents.capturePage()).toPNG()); }
+      await js(`document.querySelector('[data-act=repDays][data-id="7"]').click()`); await wait(() => js(`document.querySelector('[data-act=repDays][data-id="7"]').className.includes('p')`), 5000); }
     if (t === 'videos') assert.ok(await wait(() => js(`document.querySelector('video').videoWidth`), 8000) === 1080);
     if (t === 'comments') assert.equal(await js(`document.querySelectorAll('#main b b').length`), 0);
     if (shots) fs.writeFileSync(path.join(shots, t + '.png'), (await win.webContents.capturePage()).toPNG());

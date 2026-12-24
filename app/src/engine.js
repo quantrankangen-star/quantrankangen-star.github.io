@@ -1,13 +1,13 @@
 const path = require('path'), fs = require('fs');
 const R = require('./rules'), video = require('./video'), tts = require('./tts');
-const { CHANNEL } = require('./store'), { Workspace } = require('./workspace');
+const { channelReport } = require('./report'), { CHANNEL } = require('./store'), { Workspace } = require('./workspace');
 const CHUA_DANG = ['choduyet', 'dalich', 'chotay', 'goi'];
 
 class Engine {
   constructor({ store, claude, gemini, fb, textPng, videoDir, notify = () => {}, speak }) {
     Object.assign(this, { store, claude, gemini, fb, textPng, videoDir, notify });
     this.speak = speak || ((text, base) => tts.speak(text, base, store.data.settings, store.secrets.google, gemini));
-    this.ws = new Workspace(store, p => this.addChannel(p)); this.busy = false; this.last = { comments: 0, stats: 0, content: 0 }; this.renderChain = Promise.resolve();
+    this.ws = new Workspace(store, p => this.addChannel(p)); this.busy = false; this.last = { comments: 0, stats: 0, content: 0, purge: 0 }; this.renderChain = Promise.resolve();
     // App tắt đột ngột giữa chừng: không tự làm lại việc có thể đã xong trên Facebook, tránh đăng trùng.
     for (const v of store.data.videos) {
       if (v.status === 'dangdang') Object.assign(v, { status: 'loi', error: 'App bị tắt khi đang đăng. Hãy kiểm tra trên Page xem bài đã lên chưa rồi mới đăng lại.' });
@@ -35,7 +35,7 @@ class Engine {
       s.setSecret('page_' + p.id, p.access_token);
       const c = s.data.channels.find(x => x.pageId === p.id) || s.data.channels.find(x => x.platform === 'facebook' && !x.pageId && x.name.trim().toLowerCase() === p.name.trim().toLowerCase());
       const url = p.link || `https://www.facebook.com/${p.id}`;
-      if (c) { Object.assign(c, { pageId: p.id, url }); c.stats.followers = p.followers_count || 0; }
+      if (c) { if (c.pageId !== p.id) { c.history = []; delete c.stats.updatedAt; } Object.assign(c, { pageId: p.id, url }); c.stats.followers = p.followers_count || 0; }
       // Page mới nhập để tắt tự làm nội dung, tránh app tự viết cho Page anh chưa cấu hình.
       else this.addChannel({ name: p.name, pageId: p.id, url, autoContent: false, stats: { followers: p.followers_count || 0 } });
     }
@@ -197,7 +197,7 @@ class Engine {
       try {
         for (const v of s.data.videos.filter(v => v.channelId === c.id && v.postId && v.status === 'dadang' && now - v.publishedAt < 30 * R.NGAY)) {
           for (const m of await this.fb().comments(v.postId, this.token(c))) {
-            if (!m.message || m.from?.id === c.pageId || m.id === v.linkCommentId || s.get('comments', m.id)) continue;
+            if (!m.message || m.from?.id === c.pageId || m.id === v.linkCommentId || s.get('comments', m.id) || s.data.forgotten.some(x => x.id === m.id)) continue;
             const replied = (m.comments?.data || []).some(x => x.from?.id === c.pageId);
             s.data.comments.push({ id: m.id, channelId: c.id, videoId: v.id, from: m.from?.name || 'Người xem', text: m.message.slice(0, 1500), t: Date.parse(m.created_time) || now, status: replied ? 'datraloi' : 'moi' });
           }
@@ -211,12 +211,13 @@ class Engine {
     for (const c of s.data.channels) {
       const news = s.data.comments.filter(x => x.channelId === c.id && x.status === 'moi').slice(0, 25);
       if (!news.length) continue;
-      const items = news.map(x => { const v = s.get('videos', x.videoId), p = v?.productId && s.get('products', v.productId);
-        return { id: x.id, tu: x.from, binhLuan: x.text, video: v?.title || '', sanPham: p ? { ten: p.name, thongTin: p.notes, gia: p.price } : null, linkDaGan: v?.link === 'dagan' }; });
+      // Không gửi tên người bình luận hay mã bình luận thật cho Claude, chỉ gửi số thứ tự.
+      const items = news.map((x, i) => { const v = s.get('videos', x.videoId), p = v?.productId && s.get('products', v.productId);
+        return { id: String(i + 1), binhLuan: x.text, video: v?.title || '', sanPham: p ? { ten: p.name, thongTin: p.notes, gia: p.price } : null, linkDaGan: v?.link === 'dagan' }; });
       const out = await this.claude.replies({ channel: c, items });
       const byId = new Map(out.items.map(i => [i.id, i]));
-      for (const x of news) {
-        const r = byId.get(x.id);
+      for (const [i, x] of news.entries()) {
+        const r = byId.get(String(i + 1));
         if (!r) { Object.assign(x, { status: 'cannguoi', draft: '', reason: 'Claude chưa xử lý được' }); continue; }
         Object.assign(x, { draft: r.reply, reason: r.reason, status: r.action === 'bo_qua' ? 'boqua' : r.action === 'can_nguoi' || !R.safeReply(r.reply) ? 'cannguoi' : 'choduyet' });
       }
@@ -246,25 +247,53 @@ class Engine {
 
   // ---- Số liệu ----
   snapshotDay(c, now) {
-    c.history ||= []; const d = R.dayKey(now); if (c.history.at(-1)?.day === d) return;
-    c.history.push({ day: d, t: now, followers: c.stats.followers || 0, views: c.stats.views || 0 }); c.history = c.history.slice(-730);
+    // Mỗi ngày một mốc, giữ số mới nhất trong ngày. Lần đầu có số thật thì bỏ các mốc cũ, để số sẵn có không bị tính là tăng trưởng.
+    if (!c.stats.updatedAt) c.history = []; c.stats.updatedAt = now;
+    c.history ||= []; const x = { day: R.dayKey(now), t: now, followers: c.stats.followers || 0, views: c.stats.views || 0 };
+    if (c.history.at(-1)?.day === x.day) c.history[c.history.length - 1] = x; else c.history.push(x);
   }
-  async syncStats(now = Date.now()) {
+  async syncStats(now = Date.now(), force = false) {
     const s = this.store;
     for (const c of s.data.channels) {
-      if (!this.connected(c)) { this.snapshotDay(c, now); continue; }
+      if (!this.connected(c)) continue; // kênh nhập tay: chỉ ghi mốc khi anh nhập số
       const before = R.linkEligibility(c, now).ok;
       try {
+        let ask = true; c.insightError = '';
+        const chan = e => { c.insightError = e.message; if ([4, 10, 17, 32, 190, 613].includes(e.code) || e.code >= 200 && e.code < 300) ask = false; }; // thiếu quyền hoặc quá lượt gọi thì thôi hỏi tiếp
         c.stats.followers = await this.fb().followers(c.pageId, this.token(c));
         for (const v of s.data.videos.filter(v => v.channelId === c.id && v.postId && v.status === 'dadang' && now - v.publishedAt < 90 * R.NGAY)) {
+          if (!force && now - v.publishedAt > 7 * R.NGAY && now - (v.statsAt || 0) < 20 * R.GIO) continue; // bài cũ ít đổi, đọc mỗi ngày một lần
           const n = await this.fb().views(v.postId, this.token(c)); if (n != null) v.views = n;
+          if (ask) try { const { plays, ...m } = await this.fb().reel(v.postId, this.token(c)); if (n == null && plays != null) v.views = plays; v.m = { ...v.m, ...JSON.parse(JSON.stringify(m)) }; } catch (e) { chan(e); }
+          v.statsAt = now;
         }
         c.stats.views = s.data.videos.filter(v => v.channelId === c.id).reduce((a, v) => a + (v.views || 0), 0);
-        c.stats.updatedAt = now; this.snapshotDay(c, now);
+        this.snapshotDay(c, now);
+        if (ask) try { c.page = await this.fb().page(c.pageId, this.token(c)); } catch (e) { c.page = null; if (e.code !== 100) chan(e); }
       } catch (e) { s.log(`Không đọc được số liệu ${c.name}: ${e.message}`, 'loi'); }
       if (!before && R.linkEligibility(c, now).ok) { s.log(`${c.name} đã đủ điều kiện gắn link sản phẩm.`); this.notify('Kênh đủ điều kiện gắn link', c.name); }
     }
     s.save();
+  }
+
+  report(days = 28, now = Date.now()) { const d = this.store.data; return d.channels.map(c => channelReport(c, d, { days, now, stock: this.stock(c), connected: this.connected(c) })); }
+
+  // ---- Thời hạn lưu dữ liệu, đúng như trang quyền riêng tư đã ghi ----
+  purge(now = Date.now()) {
+    const d = this.store.data, old = now - 730 * R.NGAY;
+    d.comments = d.comments.filter(x => now - x.t < 365 * R.NGAY); d.forgotten = d.forgotten.filter(x => now - x.t < 60 * R.NGAY);
+    for (const c of d.channels) c.history = (c.history || []).filter(x => x.t > old);
+    for (const v of d.videos) if (v.publishedAt && v.publishedAt < old) { delete v.views; delete v.m; }
+    d.sales = d.sales.filter(x => x.day > R.dayKey(old));
+    for (const f of fs.readdirSync(this.store.dir)) { const m = /\.hong-(\d+)$/.exec(f); if (m && now - m[1] > 30 * R.NGAY) fs.rmSync(path.join(this.store.dir, f), { force: true }); }
+    this.store.save(); this.store.save(); // lần hai để bản sao lưu .bak cũng không còn dữ liệu đã xóa
+  }
+  // Người xem yêu cầu xóa dữ liệu: bỏ mọi bình luận theo tên, nhớ lại mã bình luận để không tải về nữa.
+  forget(name) {
+    const d = this.store.data, k = String(name).trim().toLowerCase(), L = d.comments.filter(x => x.from.trim().toLowerCase() === k);
+    d.forgotten.push(...L.map(x => ({ id: x.id, t: Date.now() }))); d.comments = d.comments.filter(x => !L.includes(x));
+    for (const f of fs.readdirSync(this.store.dir)) if (/\.hong-\d+$/.test(f)) fs.rmSync(path.join(this.store.dir, f), { force: true });
+    this.store.save(); this.store.save(); return L.length;
   }
 
   // ---- Tự lái ----
@@ -297,6 +326,7 @@ class Engine {
       });
       await step('Kiểm tra bài đăng', () => this.verifyPosts(now));
       await step('Gắn link', () => this.attachLinks(now));
+      if (now - this.last.purge > R.NGAY) { this.last.purge = now; await step('Dọn dữ liệu cũ', () => this.purge(now)); }
       if (now - this.last.stats > 3 * R.GIO) { this.last.stats = now; await step('Số liệu', () => this.syncStats(now)); }
       if (s.data.settings.autopilot && s.secrets.anthropic) {
         if (now - this.last.comments > 10 * R.PHUT) { this.last.comments = now;

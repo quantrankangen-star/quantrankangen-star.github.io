@@ -49,6 +49,19 @@ Vào platform.claude.com, nạp tiền, tạo API key, rồi dán vào **Cài đ
 5. **Lịch đăng** và **Tổng quan:** xem 7 ngày tới, KPI tuần và kênh nào còn dưới 5 video.
 6. **Bình luận:** sửa câu trả lời nếu cần rồi gửi.
 
+### Báo cáo kênh
+
+Mục **Báo cáo** cho xem 7, 28 hoặc 90 ngày của từng kênh: tăng trưởng so với mục tiêu, tương tác, thời gian xem, hiệu quả theo loại nội dung, khung giờ, sản phẩm, bình luận và bán hàng. Bấm **Nhờ Claude nhận xét** để Claude phân tích, **Xuất Excel** để lấy file.
+
+- **Facebook:** app tự đọc mỗi 3 giờ, cần quyền `read_insights`. Một số số liệu cả Page chỉ có khi Page từ 100 lượt thích, và Facebook thường trễ một ngày.
+- **TikTok, YouTube:** bấm **Nhập số liệu kênh** đều mỗi tuần. Số của từng video nhập ở bảng cuối trang.
+- **Đơn hàng, hoa hồng:** bấm **Nhập đơn hàng**, lấy số từ trang báo cáo của chương trình tiếp thị liên kết.
+- Ô "chưa có" là chưa có số liệu, không phải bằng 0. Tăng trưởng cần ít nhất hai ngày có số liệu.
+
+### Khi có người yêu cầu xóa dữ liệu
+
+Vào **Bình luận**, bấm **Xóa dữ liệu người xem**, nhập tên hiển thị của họ, rồi báo lại cho họ. App tự xóa bình luận sau 12 tháng và số liệu sau 24 tháng.
+
 ### Tự lái
 
 Bật **Tự lái** thì Claude tự làm video đủ số ngày đã đặt, đọc bình luận và soạn trả lời. Mặc định vẫn chờ anh duyệt. Muốn chạy hoàn toàn tự động cho kênh nào, vào **Sửa kênh** và bật **Tự đăng** và **Tự trả lời**. Khiếu nại, hoàn tiền, sức khỏe và câu trả lời có link luôn được để lại cho anh. Mỗi giờ app tự trả lời tối đa 20 bình luận.

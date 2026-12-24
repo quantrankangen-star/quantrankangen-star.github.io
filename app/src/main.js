@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Notification, Tray, Menu, nativeImage, protocol, net } = require('electron');
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url');
 const { Store } = require('./store'), { Claude } = require('./claude'), { Engine } = require('./engine'), { Facebook } = require('./facebook'), { Gemini } = require('./gemini');
-const { textPng } = require('./textpng'), agent = require('./agent'), R = require('./rules'), { listMedia } = require('./video');
+const { textPng } = require('./textpng'), agent = require('./agent'), R = require('./rules'), { listMedia } = require('./video'), { sheets } = require('./report'), { toCsv } = require('./workspace');
 
 let win, tray, store, engine, claude, gemini, quitting = false, chatBusy = false;
 const TEST = !app.isPackaged && process.env.TLK_TEST_DIR;
@@ -16,6 +16,8 @@ const crypt = {
 };
 const notify = (title, body) => { if (Notification.isSupported()) { const n = new Notification({ title, body }); n.on('click', () => win?.show()); n.show(); } };
 const confirm = async (message, detail) => TEST ? true : (await dialog.showMessageBox(win, { type: 'question', message, detail, buttons: ['Đồng ý', 'Không'], defaultId: 1, cancelId: 1, noLink: true })).response === 0;
+const count = x => { const n = Number(x); if (x === '' || !(n >= 0) || !Number.isFinite(n)) throw new Error('Số không hợp lệ.'); return n; };
+const decimalComma = () => { try { return (1.5).toLocaleString(app.getSystemLocale().split('@')[0]).includes(','); } catch { return true; } };
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in (o || {})).map(k => [k, o[k]]));
 
 function snapshot() {
@@ -54,14 +56,14 @@ const api = {
     if (p.url && !R.isHttp(p.url)) throw new Error('Link kênh phải bắt đầu bằng http.');
     if (p.code && !/^[\w-]+$/.test(p.code)) throw new Error('Mã hệ kênh chỉ gồm chữ không dấu, số, gạch dưới.');
     if (!p.slots?.length || !p.slots.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x))) throw new Error('Khung giờ có dạng 11:00, cách nhau bằng dấu phẩy.');
-    if (c.id) { const o = store.must('channels', c.id); if (!engine.connected(o) && c.stats) Object.assign(o.stats, pick(c.stats, ['followers', 'views'])); store.update('channels', c.id, p); if (p.code && engine.ws.root) engine.ws.saveChannel(o); return o.id; }
+    if (c.id) { const o = store.must('channels', c.id); if (!engine.connected(o) && c.stats) { const n = pick(c.stats, ['followers', 'views']); if (Object.keys(n).some(k => n[k] !== (o.stats[k] || 0))) { Object.assign(o.stats, n); engine.snapshotDay(o, Date.now()); } } store.update('channels', c.id, p); if (p.code && engine.ws.root) engine.ws.saveChannel(o); return o.id; }
     if (p.code && store.data.channels.some(x => x.code === p.code && x.platform === p.platform)) throw new Error('Hệ kênh này đã có trang trên nền tảng đó.');
     const n = engine.addChannel(p); if (p.code && engine.ws.root) engine.ws.saveChannel(n); return n.id;
   },
   makeKit: id => engine.makeKit(id).then(() => null),
   deleteChannel: async id => { const c = store.must('channels', id);
     if (!await confirm(`Xóa kênh "${c.name}" khỏi app?`, 'Lịch và bình luận của kênh trong app cũng bị xóa. Kênh trên mạng xã hội không bị ảnh hưởng.')) return;
-    if (c.pageId) store.setSecret('page_' + c.pageId, ''); store.data.videos = store.data.videos.filter(v => v.channelId !== id); store.data.comments = store.data.comments.filter(x => x.channelId !== id); store.remove('channels', id); if (c.code && engine.ws.root) engine.ws.removeChannel(c); },
+    if (c.pageId) store.setSecret('page_' + c.pageId, ''); store.data.videos = store.data.videos.filter(v => v.channelId !== id); store.data.comments = store.data.comments.filter(x => x.channelId !== id); store.data.sales = store.data.sales.filter(x => x.channelId !== id); store.remove('channels', id); if (c.code && engine.ws.root) engine.ws.removeChannel(c); },
   saveProduct: p => {
     const q = pick(p, ['name', 'link', 'price', 'notes', 'mediaDir', 'channelIds']);
     if (!q.name?.trim()) throw new Error('Sản phẩm cần có tên.'); if (q.link && !R.isHttp(q.link)) throw new Error('Link sản phẩm phải bắt đầu bằng http.');
@@ -90,7 +92,19 @@ const api = {
   syncComments: async () => { await engine.syncComments(); await engine.draftReplies(); },
   sendReply: ({ id, text }) => engine.sendReply(id, text),
   skipComment: id => { store.update('comments', id, { status: 'boqua' }); },
-  syncStats: () => engine.syncStats(),
+  syncStats: () => engine.syncStats(Date.now(), true),
+  report: ({ days } = {}) => engine.report([7, 28, 90].includes(days) ? days : 28),
+  // Số liệu nhập tay cho kênh app chưa đọc được.
+  saveStats: ({ id, followers, views }) => { const c = store.must('channels', id); if (engine.connected(c)) throw new Error('Kênh này app tự đọc số liệu.'); Object.assign(c.stats, { followers: count(followers), views: count(views) }); engine.snapshotDay(c, Date.now()); store.save(); },
+  saveVideoStats: ({ id, ...n }) => { const v = store.must('videos', id); if (v.status !== 'dadang' || engine.connected(store.must('channels', v.channelId))) throw new Error('Video này không nhập số liệu tay được.');
+    const m = { ...v.m }; for (const k of ['likes', 'comments', 'shares', 'avgSec']) if (n[k] === '' || n[k] == null) delete m[k]; else m[k] = count(n[k]); store.update('videos', id, { views: n.views === '' ? undefined : count(n.views), m, statsAt: Date.now() }); },
+  // Mỗi kênh mỗi ngày một dòng; nhập lại là sửa, để trống hết là xóa.
+  saveSale: ({ channelId, day, ...n }) => { store.must('channels', channelId); if (!/^\d{4}-\d\d-\d\d$/.test(day)) throw new Error('Ngày không hợp lệ.');
+    const x = Object.fromEntries(['clicks', 'orders', 'commission'].filter(k => n[k] !== '' && n[k] != null).map(k => [k, count(n[k])])); const d = store.data; d.sales = d.sales.filter(y => !(y.channelId === channelId && y.day === day)); if (Object.keys(x).length) d.sales.push({ channelId, day, ...x }); store.save(); },
+  exportReport: ({ days }) => { const dir = path.join(engine.videoDir, 'bao-cao'), dec = decimalComma() ? ',' : '.', t = sheets(api.report({ days }), dec), out = []; fs.mkdirSync(dir, { recursive: true });
+    for (const k of ['kenh', 'video']) { const f = path.join(dir, `${R.dayKey()}-${days}-ngay-${k}.csv`); fs.writeFileSync(f, toCsv({ ...t[k], bom: true, sep: dec === ',' ? ';' : ',' })); out.push(f); } if (!TEST) shell.showItemInFolder(out[0]); return out; },
+  forgetPerson: async name => { const k = String(name || '').trim(); if (!k) throw new Error('Anh nhập tên hiển thị của người yêu cầu.'); const n = store.data.comments.filter(x => x.from.trim().toLowerCase() === k.toLowerCase()).length; if (!n) return 0;
+    return await confirm(`Xóa ${n} bình luận của "${k}" khỏi app?`, 'Tất cả người trùng tên này đều bị xóa khỏi app. Bình luận trên Facebook không bị ảnh hưởng.') ? engine.forget(k) : null; },
   crossDone: ({ key, done }) => { store.data.crossDone[key] = !!done; store.save(); },
 };
 
