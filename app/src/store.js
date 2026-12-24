@@ -7,7 +7,7 @@ const DEFAULTS = () => ({
     disclosure: '(Link tiếp thị liên kết: kênh có thể nhận hoa hồng khi bạn mua qua link này.)',
     aiLabel: true, aiLabelText: 'Video có dùng giọng đọc hoặc hình minh họa tạo bằng AI.',
     geminiImages: true, geminiImagesPerDay: 40, geminiImageModel: 'gemini-nano-banana-2.1', geminiTtsModel: 'gemini-3.8-flash-tts', geminiVoice: 'Kore',
-    crossEvery: 5, graphVersion: 'v26.0', openAtLogin: false,
+    crossEvery: 5, graphVersion: 'v27.0', openAtLogin: false,
   },
   channels: [], products: [], videos: [], comments: [], log: [], usage: {}, geminiImages: {}, chat: [], crossDone: {},
 });

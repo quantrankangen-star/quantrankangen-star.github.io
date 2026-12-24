@@ -39,7 +39,7 @@ const api = {
     for (const k of ['dailyBudgetUsd', 'queueDays', 'minStock', 'geminiImagesPerDay', 'crossEvery']) if (k in clean) { clean[k] = Number(clean[k]); if (!(clean[k] >= 0)) throw new Error('Số không hợp lệ.'); }
     if ('disclosure' in clean && !clean.disclosure.trim()) throw new Error('Câu công khai link tiếp thị không được để trống.');
     for (const k of ['geminiImageModel', 'geminiTtsModel', 'geminiVoice']) if (k in clean && !/^[\w.-]+$/.test(clean[k])) throw new Error('Tên mô hình hoặc giọng Gemini không hợp lệ.');
-    if ('graphVersion' in clean && !/^v\d+\.\d+$/.test(clean.graphVersion)) throw new Error('Phiên bản Graph API có dạng v26.0.');
+    if ('graphVersion' in clean && !/^v\d+\.\d+$/.test(clean.graphVersion)) throw new Error('Phiên bản Graph API có dạng v27.0.');
     if ('openAtLogin' in clean && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!clean.openAtLogin, args: ['--an'] });
     Object.assign(store.data.settings, clean); store.save(); if (clean.autopilot) engine.tick();
   },

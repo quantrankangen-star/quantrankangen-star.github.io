@@ -39,7 +39,8 @@ function duePosts(state, now = Date.now()) {
       .sort((a, b) => a.scheduledAt - b.scheduledAt);
     const fresh = due.filter(v => now - v.scheduledAt <= 12 * GIO);
     reschedule.push(...due.filter(v => now - v.scheduledAt > 12 * GIO));
-    if (fresh.length && now - last >= 30 * PHUT) publish.push(fresh[0]);
+    const day = mine.filter(v => now - (v.publishedAt || 0) < NGAY).length; // Facebook cho tối đa 30 Reels mỗi 24 giờ, chừa một ít
+    if (fresh.length && day < 25 && now - last >= 30 * PHUT) publish.push(fresh[0]);
   }
   return { publish, reschedule };
 }

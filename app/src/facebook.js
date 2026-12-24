@@ -1,7 +1,7 @@
 const fs = require('fs');
 
 class Facebook {
-  constructor({ version = 'v26.0', graph = 'https://graph.facebook.com', fetchImpl = fetch } = {}) {
+  constructor({ version = 'v27.0', graph = 'https://graph.facebook.com', fetchImpl = fetch } = {}) {
     this.root = `${graph}/${version}`; this.fetch = fetchImpl;
   }
   // Token luôn nằm trong header, không bao giờ nằm trên URL (tránh lọt vào nhật ký).
@@ -35,17 +35,24 @@ class Facebook {
     } while (after && out.length < 1000);
     return out;
   }
-  async publishReel(pageId, token, file, description, onUploaded) {
+  async publishReel(pageId, token, file, { title, description, ai }, onUploaded) {
     const start = await this.call('POST', `${pageId}/video_reels`, token, { upload_phase: 'start' });
     const size = fs.statSync(file).size;
     await this.parse(await this.fetch(start.upload_url, {
       method: 'POST', body: fs.readFileSync(file), signal: AbortSignal.timeout(15 * 60000),
-      headers: { Authorization: `OAuth ${token}`, offset: '0', file_size: String(size) },
+      headers: { Authorization: `OAuth ${token}`, 'Content-Type': 'application/octet-stream', offset: '0', file_size: String(size) },
     }));
     // Từ đây trở đi bài có thể đã lên: báo cho engine ghi lại mã video trước.
     onUploaded?.(start.video_id);
-    await this.call('POST', `${pageId}/video_reels`, token, { upload_phase: 'finish', video_id: start.video_id, video_state: 'PUBLISHED', description });
+    await this.call('POST', `${pageId}/video_reels`, token, { upload_phase: 'finish', video_id: start.video_id, video_state: 'PUBLISHED', title, description, is_ai_generated: String(!!ai) });
     return { id: start.video_id, url: `https://www.facebook.com/reel/${start.video_id}` };
+  }
+  // Facebook xử lý video sau khi nhận: trả về 'xong', 'loi' kèm lý do, hoặc 'cho'.
+  async status(videoId, token) {
+    const s = (await this.call('GET', videoId, token, { fields: 'status' })).status || {}, ph = ['uploading_phase', 'processing_phase', 'publishing_phase'].map(k => s[k] || {});
+    const bad = ph.find(p => p.status === 'error' || p.error?.message || p.errors?.length);
+    if (bad || ['error', 'expired', 'upload_failed'].includes(s.video_status)) return { state: 'loi', message: bad?.error?.message || bad?.errors?.[0]?.message || s.video_status || 'không rõ lý do' };
+    return { state: ph[2].publish_status === 'published' ? 'xong' : 'cho' };
   }
   comment(objectId, token, message) { return this.call('POST', `${objectId}/comments`, token, { message }); }
   async comments(videoId, token) {
@@ -61,8 +68,8 @@ class Facebook {
   // Meta hay đổi tên chỉ số; thử lần lượt, trả null nếu không đọc được (không bịa số 0).
   async views(videoId, token) {
     try { const j = await this.call('GET', videoId, token, { fields: 'views' }); if (Number.isFinite(j.views)) return j.views; } catch {}
-    try {
-      const j = await this.call('GET', `${videoId}/video_insights`, token, { metric: 'blue_reels_play_count' });
+    for (const metric of ['fb_reels_total_plays', 'blue_reels_play_count']) try {
+      const j = await this.call('GET', `${videoId}/video_insights`, token, { metric });
       const n = j.data?.[0]?.values?.[0]?.value; if (Number.isFinite(n)) return n;
     } catch {}
     return null;

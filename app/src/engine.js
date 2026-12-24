@@ -119,7 +119,7 @@ class Engine {
     if (!['choduyet', 'loi'].includes(v.status)) throw new Error('Video này không ở trạng thái chờ duyệt.');
     let at = v.scheduledAt; if (!at || at < Date.now()) at = R.nextSlot(c, s.data.videos);
     if (!at) throw new Error('Kênh chưa có khung giờ đăng.');
-    s.update('videos', id, { status: 'dalich', scheduledAt: at, error: '' }); this.fanout(v, c); return v;
+    s.update('videos', id, { status: 'dalich', scheduledAt: at, error: '', checked: false }); this.fanout(v, c); return v;
   }
   // Duyệt một lần, xếp lịch cho các trang cùng hệ kênh trên nền tảng khác.
   fanout(v, c) {
@@ -146,9 +146,10 @@ class Engine {
       s.log(`Đến giờ đăng "${v.title}" lên ${c.name}. Kênh này cần anh đăng tay.`, 'canhbao');
       this.notify('Đến giờ đăng video', `${c.name}: ${v.title}`); return;
     }
+    if (v.seconds < 3 || v.seconds > 90) { s.update('videos', v.id, { status: 'loi', error: `Reels cần dài 3-90 giây, video này dài ${v.seconds} giây.` }); s.log(`"${v.title}" không đăng được vì dài ${v.seconds} giây.`, 'loi'); return; }
     s.update('videos', v.id, { status: 'dangdang', finalCaption: caption });
     try {
-      const r = await this.fb().publishReel(c.pageId, this.token(c), v.file, caption, id => s.update('videos', v.id, { postId: id }));
+      const r = await this.fb().publishReel(c.pageId, this.token(c), v.file, { title: v.title, description: caption, ai: v.aiVoice || v.aiImage }, id => s.update('videos', v.id, { postId: id }));
       this.markPosted(v.id, r.url, { postId: r.id, link });
     } catch (e) {
       s.update('videos', v.id, { status: 'loi', error: e.message + (v.postId ? ' (File đã tải lên, hãy kiểm tra Page trước khi đăng lại.)' : '') });
@@ -161,6 +162,17 @@ class Engine {
     c.stats.posts = (c.stats.posts || 0) + 1; c.stats.firstPostAt ||= Date.now();
     s.log(`Đã đăng "${v.title}" lên ${c.name}.`);
     if (this.ws.root) { try { this.ws.logPublished(v, c, v.productId && s.get('products', v.productId)); this.ws.statuses(); } catch (e) { s.log(`Bài đã đăng nhưng chưa ghi được vào thư mục làm việc: ${e.message}`, 'loi'); } }
+  }
+  // Kiểm tra bài đã thật sự hiện trên Page hay bị Facebook báo lỗi khi xử lý.
+  async verifyPosts(now) {
+    const s = this.store;
+    for (const v of s.data.videos.filter(v => v.status === 'dadang' && v.postId && !v.checked && now - v.publishedAt > 2 * R.PHUT && now - v.publishedAt < R.NGAY)) {
+      const c = s.get('channels', v.channelId); if (!c || !this.connected(c)) continue;
+      const r = await this.fb().status(v.postId, this.token(c)); if (r.state === 'cho') continue;
+      if (r.state === 'xong') { s.update('videos', v.id, { checked: true }); continue; }
+      c.stats.posts = Math.max(0, c.stats.posts - 1); s.update('videos', v.id, { status: 'loi', checked: true, publishedAt: undefined, error: 'Facebook không xử lý được video: ' + r.message });
+      s.log(`"${v.title}" bị Facebook báo lỗi khi xử lý: ${r.message}`, 'loi'); this.notify('Facebook báo lỗi video', v.title);
+    }
   }
   async attachLinks(now) {
     const s = this.store;
@@ -283,6 +295,7 @@ class Engine {
         for (const v of reschedule) { const c = s.get('channels', v.channelId); s.update('videos', v.id, { scheduledAt: R.nextSlot(c, s.data.videos, now) }); s.log(`"${v.title}" trễ quá 12 giờ, đã xếp lại lịch.`, 'canhbao'); }
         for (const v of publish) await this.publish(v);
       });
+      await step('Kiểm tra bài đăng', () => this.verifyPosts(now));
       await step('Gắn link', () => this.attachLinks(now));
       if (now - this.last.stats > 3 * R.GIO) { this.last.stats = now; await step('Số liệu', () => this.syncStats(now)); }
       if (s.data.settings.autopilot && s.secrets.anthropic) {
