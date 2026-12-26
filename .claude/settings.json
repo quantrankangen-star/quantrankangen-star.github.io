@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(python3 marketing/mkt.py duyet:*)",
+      "Bash(python marketing/mkt.py duyet:*)",
+      "Bash(py marketing/mkt.py duyet:*)",
+      "Edit(marketing/data/marketing.db)",
+      "Write(marketing/data/marketing.db)"
+    ]
+  }
+}
