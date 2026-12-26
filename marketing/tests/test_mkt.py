@@ -23,7 +23,7 @@ class Test(unittest.TestCase):
         return r.stdout + r.stderr
 
     def file(self, **k):
-        bai = dict(kenh="thu-cung", loai="meo-hay", nen_tang=["tiktok"], tieu_de="Tiêu đề", noi_dung="Nội dung",
+        bai = dict(kenh="thu-cung", loai="meo-hay", nen_tang=["facebook"], tieu_de="Tiêu đề", noi_dung="Nội dung",
                    media=[], nhac="khong-dung", lich_dang="2026-01-31T19:00") | k
         f = self.d / "bai.json"
         f.write_text(json.dumps(bai), encoding="utf-8")
@@ -95,7 +95,7 @@ class Test(unittest.TestCase):
 
     def test_nop_chan_loi(self):
         for k, chu in [(dict(nhac="chua-ro"), "bản quyền"), (dict(link_affiliate="https://x"), "cong_bo"), (dict(media=["mat.mp4"]), "media"),
-                       (dict(nen_tang=["myspace"]), "nền tảng"), (dict(lich_dang="mai"), "lich_dang"), (dict(loai="tra-loi-binh-luan"), "tra_loi_cho")]:
+                       (dict(nen_tang=["myspace"]), "không hỗ trợ"), (dict(nen_tang=["youtube"]), "cần file media"), (dict(lich_dang="mai"), "lich_dang"), (dict(loai="tra-loi-binh-luan"), "tra_loi_cho")]:
             with self.subTest(chu):
                 i = self.chay("them", self.file(**k)).split()[-1]
                 self.assertIn(chu, self.chay("nop", i, ok=False))

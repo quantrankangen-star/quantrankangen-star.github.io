@@ -18,6 +18,7 @@ from pathlib import Path
 GOC = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("MKT_DATA", GOC / "data"))
 NEN_TANG = {"tiktok", "youtube", "facebook", "instagram", "email", "messenger", "zalo", "telegram"}
+CAN_MEDIA = {"tiktok", "youtube", "instagram"}
 TRA_LOI = {"tra-loi-binh-luan", "tra-loi-tin-nhan"}
 NHAC = {"khong-dung", "co-quyen", "mien-phi"}
 LOAI_CANH_BAO = {
@@ -121,6 +122,8 @@ def kiem_tra(bai):
     else:
         if not bai["tieu_de"].strip():
             loi.append("thiếu tieu_de")
+        if not bai["media"] and CAN_MEDIA & set(bai["nen_tang"]):
+            loi.append("nền tảng này cần file media (video hoặc ảnh)")
         try:
             datetime.fromisoformat(bai["lich_dang"])
         except ValueError:
