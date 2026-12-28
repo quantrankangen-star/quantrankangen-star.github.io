@@ -4,7 +4,7 @@ App chạy trên Windows 10/11 (64-bit), không cần n8n hay phần mềm khác
 
 ## 1. Cài đặt
 
-1. Giải nén `TroLyKenh-1.5.0-win-x64.zip` vào một thư mục cố định, ví dụ `C:\TroLyKenh`, rồi chạy `Tro Ly Kenh.exe`. App chưa có chữ ký số nên Windows có thể cảnh báo. Chỉ bấm **Thông tin thêm > Vẫn chạy** nếu file lấy đúng từ nơi anh nhận bàn giao.
+1. Giải nén `TroLyKenh-1.5.1-win-x64.zip` vào một thư mục cố định, ví dụ `C:\TroLyKenh`, rồi chạy `Tro Ly Kenh.exe`. App chưa có chữ ký số nên Windows có thể cảnh báo. Chỉ bấm **Thông tin thêm > Vẫn chạy** nếu file lấy đúng từ nơi anh nhận bàn giao.
 2. Đóng cửa sổ thì app vẫn chạy dưới khay đồng hồ. Muốn dừng hẳn: bấm chuột phải vào biểu tượng, chọn **Thoát**.
 3. Máy phải bật và có mạng thì bài mới lên đúng giờ.
 

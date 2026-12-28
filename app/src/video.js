@@ -7,9 +7,9 @@ const ffmpegPath = () => {
   return packed && fs.existsSync(packed) ? packed : require('@ffmpeg-installer/ffmpeg').path;
 };
 
-function run(args, timeout = 10 * 60000) {
+function run(args, { timeout = 10 * 60000, cwd } = {}) {
   return new Promise((ok, no) => {
-    const p = spawn(ffmpegPath(), ['-hide_banner', '-nostdin', '-y', ...args], { windowsHide: true });
+    const p = spawn(ffmpegPath(), ['-hide_banner', '-nostdin', '-y', ...args], { windowsHide: true, cwd });
     let err = ''; const t = setTimeout(() => p.kill('SIGKILL'), timeout);
     p.stderr.on('data', d => { err = (err + d).slice(-8000); });
     p.on('error', e => { clearTimeout(t); no(e); });
@@ -57,13 +57,13 @@ async function render({ scenes, mediaDir, workDir, outFile, speak, textPng, musi
         '-c:a', 'aac', '-b:a', '160k', '-video_track_timescale', '30000', seg]);
       segs.push(seg);
     }
-    const list = path.join(workDir, 'list.txt');
-    fs.writeFileSync(list, segs.map((_, i) => `file 'seg${i}.mp4'`).join('\n'));
-    const args = ['-f', 'concat', '-safe', '0', '-i', list], useMusic = music && fs.existsSync(music);
+    // ffmpeg trên Windows không tách được thư mục có dấu \ của file danh sách, nên chạy ngay trong thư mục tạm và chỉ dùng tên file.
+    fs.writeFileSync(path.join(workDir, 'list.txt'), segs.map((_, i) => `file 'seg${i}.mp4'`).join('\n'));
+    const args = ['-f', 'concat', '-safe', '0', '-i', 'list.txt'], useMusic = music && fs.existsSync(music);
     if (useMusic) args.push('-stream_loop', '-1', '-i', music, '-filter_complex', `[1:a]volume=${hasVoice ? 0.12 : 0.6}[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]`, '-map', '0:v', '-map', '[a]');
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
-    const part = outFile.replace(/\.mp4$/, '.dang-dung.mp4');
-    await run([...args, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', part]);
+    const part = path.resolve(outFile).replace(/\.mp4$/, '.dang-dung.mp4');
+    await run([...args, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', part], { cwd: workDir });
     fs.renameSync(part, outFile);
     return { file: outFile, hasVoice, seconds: Math.round(await duration(outFile)) };
   } finally { fs.rmSync(workDir, { recursive: true, force: true }); }

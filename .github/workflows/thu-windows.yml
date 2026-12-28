@@ -1,0 +1,19 @@
+name: Thử dựng video trên Windows
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['app/**', '.github/workflows/thu-windows.yml']
+permissions:
+  contents: read
+jobs:
+  thu:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --ignore-scripts
+      - run: npm install --no-save --force "@ffmpeg-installer/win32-x64@4.1.0"
+      - run: npm test
