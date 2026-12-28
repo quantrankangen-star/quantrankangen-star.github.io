@@ -56,7 +56,7 @@ function tools(engine, confirm) {
       const vs = i.ids.map(id => s.must('videos', id));
       if (!vs.length) return 'Không có video nào.';
       if (!await confirm(`Duyệt đăng ${vs.length} video?`, vs.map(v => `• ${v.title}`).join('\n'))) return 'Người dùng không đồng ý, chưa duyệt video nào.';
-      vs.forEach(v => engine.approve(v.id)); return `Đã duyệt ${vs.length} video.`;
+      vs.forEach(v => { engine.approve(v.id); v.hold = ''; const c = s.must('channels', v.channelId); if (!v.cloneOf) c.approved = (c.approved || 0) + 1; }); s.save(); return `Đã duyệt ${vs.length} video.`;
     }),
     t('soan_tra_loi_binh_luan', 'Đọc bình luận mới từ Facebook và soạn sẵn câu trả lời, để người dùng duyệt ở mục Bình luận.', {}, async () => {
       await engine.syncComments(); await engine.draftReplies();

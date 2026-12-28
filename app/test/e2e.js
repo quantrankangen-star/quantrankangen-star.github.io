@@ -76,6 +76,15 @@ const ok = m => console.log('ĐẠT  ' + m);
   // tự lái: làm nội dung rồi chờ duyệt
   api.saveSettings({ autopilot: true, queueDays: 1 }); await wait(() => !engine.busy); engine.last.content = 0; const before = store.data.videos.length; await engine.tick(); assert.equal(store.data.videos.length, before + 1); assert.equal(store.data.videos.at(-1).status, 'choduyet'); ok('Tự lái làm thêm video và vẫn chờ duyệt');
 
+  // ---- Chạy tự động ----
+  const ac = store.get('channels', cid), keep = { slots: ac.slots, topic: ac.topic, linkRule: ac.linkRule }, latest = () => store.data.videos.at(-1), mkv = () => engine.createVideo({ channelId: cid });
+  await assert.rejects(api.autoRun({ id: tid, topic: 'x', slots: ['19:30'], trial: 1 }), /chưa kết nối/); engine.last.content = Date.now(); engine.last.comments = Date.now();
+  ac.approved = 0; await api.autoRun({ id: cid, topic: 'Nhà gọn', audience: 'Mẹ bận', tone: 'vui', slots: ['19:30'], trial: 1 }); await wait(() => !engine.busy); assert.match(ac.voice, /Xưng mình/); const vq = JSON.stringify(F.st.claude.map(x => x.q).filter(x => /chủ trang tự viết/.test(JSON.stringify(x)))); assert.ok(vq.includes('góc bếp nhỏ') && !vq.includes('0912'));
+  await mkv(); assert.ok(JSON.stringify(F.st.claude.at(-1).q).includes('Xưng mình')); assert.equal(latest().status, 'choduyet'); assert.match(latest().hold, /Video thử 1\/1/); assert.equal(latest().kind, 'giatri'); api.approve([latest().id]); assert.equal(ac.approved, 1);
+  await mkv(); assert.equal(latest().status, 'dalich'); F.st.review = { ok: false, problems: ['Hứa chữa bệnh.'] }; await mkv(); assert.equal(latest().status, 'choduyet'); assert.match(latest().hold, /chữa bệnh/); F.st.review = null;
+  await api.syncStats(); F.st.failFinish = true; const f1 = store.add('videos', { ...latest(), id: 'f1', postId: '', seconds: 9 }), f2 = store.add('videos', { ...f1, id: 'f2' }); await engine.publish(f1); assert.equal(ac.autoPost, true); await engine.publish(f2); assert.equal(ac.autoPost, false); assert.match(ac.stopped, /2 lần/); F.st.failFinish = false;
+  for (const x of store.data.videos.filter(x => x.channelId === cid && ['dalich', 'loi', 'choduyet'].includes(x.status))) store.remove('videos', x.id); Object.assign(ac, keep, { solo: false, stopped: '', autoContent: true, autoReply: false, trial: 0 }); store.save(); ok('chạy tự động: duyệt thử, Claude kiểm tra lại, lỗi liên tiếp thì tự dừng');
+
   // ---- Thư mục làm việc theo bản thiết kế ----
   api.saveSettings({ autopilot: false }); const W = path.join(dir, 'affiliate-factory'), csvF = path.join(W, '00_config/affiliate_links.csv'), jsonF = path.join(W, '00_config/channels.json');
   api.setupWorkspace(W); const homes = () => store.data.channels.filter(c => c.code === 'CH01_HOME'), P = k => store.data.products.find(p => p.code === k);
@@ -91,6 +100,10 @@ const ok = m => console.log('ĐẠT  ' + m);
   api.approve([pk]); const clones = () => store.data.videos.filter(x => x.cloneOf === pk); assert.equal(clones().length, 2); assert.ok(clones().every(x => x.status === 'dalich')); api.unapprove(pk); assert.equal(clones().length, 0); api.approve([pk]); assert.equal(clones().length, 2); ok('duyệt một lần, xếp lịch cho cả TikTok và YouTube');
   await engine.publish(clones()[0]); api.markPosted({ id: clones()[0].id, url: 'https://www.tiktok.com/@a/video/1' }); const lf = fs.readdirSync(path.join(W, '02_published_logs')); assert.equal(lf.length, 1);
   engine.markPosted(pk, 'https://fb.example/1'); const lg = fs.readFileSync(path.join(W, '02_published_logs', lf[0]), 'utf8').trim().split('\r\n'); assert.equal(lg.length, 3); assert.match(lg[2], /CH01_HOME,facebook/); assert.equal(p1.status, 'PUBLISHED'); assert.match(fs.readFileSync(csvF, 'utf8'), /ghi_chu[\s\S]*P001.*PUBLISHED/); ok('ghi nhật ký đăng, CSV đổi sang PUBLISHED, giữ cột anh tự thêm');
+  { const pg = engine.addChannel({ name: 'Nguyễn Vân', pageId: 'PG9', stats: { followers: 940 } }); store.setSecret('page_PG9', 'T9'); store.add('videos', { channelId: pg.id, status: 'dadang', publishedAt: 1, title: 'cũ', hashtags: [], scenes: [] });
+    const b = store.data.channels.find(x => x.code === 'CH05_AUTO' && x.platform === 'facebook'), rid = await api.autoRun({ id: pg.id, base: b.id, topic: 'Xe', audience: 'a', tone: 'b', slots: ['19:30'], trial: 3 }); await wait(() => !engine.busy);
+    assert.equal(rid, b.id); assert.ok(!store.get('channels', pg.id)); assert.equal(b.pageName, 'Nguyễn Vân'); assert.ok(engine.connected(b)); assert.equal(store.data.videos.find(x => x.title === 'cũ').channelId, b.id); engine.ws.sync(true); assert.equal(b.pageId, 'PG9'); assert.ok(engine.productsFor(b).length);
+    api.stopRun(b.id); store.setSecret('page_PG9', ''); Object.assign(b, { pageId: '', pageName: '', solo: false }); store.remove('videos', store.data.videos.find(x => x.title === 'cũ').id); api.saveSettings({ autopilot: false }); ok('nối Page có sẵn vào hệ kênh, dùng chung sản phẩm'); }
   await api.deleteVideo(pk); assert.equal(engine.ws.finals(p1).length, 1); ok('xóa trong app không xóa file anh làm sẵn');
   const np = api.saveProduct({ code: 'P003', channelCode: 'CH01_HOME', name: 'Đèn "ngủ", cảm ứng', price: '99000', link: '', notes: 'n' }); assert.equal(store.get('products', np).name, 'Đèn "ngủ", cảm ứng'); assert.ok(fs.existsSync(path.join(W, '01_media_assets/CH01_HOME/P003_den_ngu_cam_ung/raw_clips')));
   assert.throws(() => api.saveProduct({ code: 'P003', channelCode: 'CH01_HOME', name: 'x' }), /đã có/); await api.deleteProduct(np); assert.ok(!fs.readFileSync(csvF, 'utf8').includes('P003')); ok('thêm, xóa sản phẩm ghi thẳng vào CSV');
@@ -122,6 +135,7 @@ const ok = m => console.log('ĐẠT  ' + m);
     if (t === 'comments') assert.equal(await js(`document.querySelectorAll('#main b b').length`), 0);
     if (shots) fs.writeFileSync(path.join(shots, t + '.png'), (await win.webContents.capturePage()).toPNG());
   }
+  await js(`document.querySelector('[data-tab=channels]').click();document.querySelector('[data-act=autoRun]').click()`); await new Promise(r => setTimeout(r, 300)); assert.ok(await js(`document.querySelector('#dlg').open`)); if (shots) fs.writeFileSync(path.join(shots, 'tu-dong.png'), (await win.webContents.capturePage()).toPNG()); await js(`document.querySelector('#dlg').close()`);
   await js(`document.querySelector('[data-tab=channels]').click();document.querySelector('[data-act=editChannel][data-id="${cid}"]').click()`); await new Promise(r => setTimeout(r, 300));
   if (shots) fs.writeFileSync(path.join(shots, 'sua-kenh.png'), (await win.webContents.capturePage()).toPNG());
   await js(`document.querySelector('#dlg [name=topic]').value='Bếp trọ';document.querySelector('#dlg form').requestSubmit()`); await wait(() => store.get('channels', cid).topic === 'Bếp trọ', 5000);

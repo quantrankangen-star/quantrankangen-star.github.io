@@ -62,14 +62,14 @@ class Engine {
     const v = s.add('videos', { channelId, productId: productId || '', kind, title: k.hook, caption: k.caption, hashtags: k.hashtags, pinned: k.pinned.replace(/https?:\/\/\S+/g, '').trim(), scenes: [],
       ...(file ? { file, external: true, status: 'choduyet', scheduledAt: R.nextSlot(c, s.data.videos), seconds: Math.round(await video.duration(file)) } : { status: 'goi' }) });
     v.finalCaption = file ? undefined : R.buildCaption(v, c, s.data.settings); v.link = !file && this.canLink(v, c) ? 'cho' : 'khong'; s.save();
-    if (file && s.data.settings.autopilot && c.autoPost) this.approve(v.id);
+    if (file) await this.autoApprove(v, c, product);
     s.log(`Đã soạn bộ nội dung "${v.title}" cho ${c.name}.`); return v;
   }
   canLink(v, c) { const p = v.productId && this.store.get('products', v.productId); return !!p && v.kind !== 'giatri' && R.isRealLink(p.link) && R.linkEligibility(c).ok; }
   async createVideo({ channelId, productId, note, kind }) {
     const s = this.store, c = s.must('channels', channelId), product = productId ? s.must('products', productId) : null;
     const recent = s.data.videos.filter(v => v.channelId === c.id).slice(-25).map(v => v.title);
-    kind = R.KINDS[kind] ? kind : R.nextKind(c, s.data.videos);
+    kind = R.KINDS[kind] ? kind : product ? R.nextKind(c, s.data.videos) : 'giatri'; // không có sản phẩm thì không thể review hay chốt đơn
     const sc = await this.claude.script({ best: R.topVideos(s.data.videos, c.id).map(v => ({ tieuDe: v.title, luotXem: v.views })), kind, channel: c, product, media: video.listMedia(product?.mediaDir), recent, note });
     if (!sc.scenes.length) throw new Error('Kịch bản không có cảnh nào, anh thử lại.');
     const v = s.add('videos', { channelId, productId: productId || '', kind, ...sc, scenes: sc.scenes.slice(0, 12), status: 'nhap' });
@@ -89,13 +89,43 @@ class Engine {
         scenes: v.scenes, mediaDir: product?.mediaDir, workDir: path.join(this.videoDir, '.tam-' + id), outFile: v.file || path.join(product?.code && product.mediaDir ? path.join(product.mediaDir, 'final_render') : this.videoDir, id + '.mp4'),
         speak: this.speak, textPng: this.textPng, music: s.data.settings.musicFile, onStep: (i, n) => { v.step = `${i}/${n}`; s.save(); },
       });
-      const auto = s.data.settings.autopilot && c.autoPost;
       s.update('videos', id, { file: r.file, seconds: r.seconds, aiVoice: r.hasVoice, aiImage: v.scenes.some(x => x.aiFile && !video.listMedia(product?.mediaDir).includes(x.media)), status: 'choduyet', step: '', scheduledAt: v.scheduledAt || R.nextSlot(c, s.data.videos) });
-      if (auto) this.approve(id);
-      s.log(`Đã dựng xong "${v.title}" (${r.seconds} giây)${auto ? ', tự lên lịch' : ', chờ anh duyệt'}.`);
+      s.log(`Đã dựng xong "${v.title}" (${r.seconds} giây).`); await this.autoApprove(v, c, product);
       return v;
     } catch (e) { s.update('videos', id, { status: 'loi', error: e.message, step: '' }); throw e; }
   }
+  // Tự duyệt khi kênh đã bật tự đăng: qua số video thử có người duyệt, rồi mỗi video còn phải qua một lượt kiểm tra riêng của Claude.
+  async autoApprove(v, c, product) {
+    const s = this.store; if (!s.data.settings.autopilot || !c.autoPost || !this.connected(c)) return false;
+    const hold = (why, title = 'Video cần anh xem') => { s.update('videos', v.id, { hold: why }); s.log(`"${v.title}" chờ anh duyệt: ${why}`, 'canhbao'); this.notify(title, `${c.pageName || c.name}: ${v.title}`); return false; };
+    if ((c.approved || 0) < (c.trial || 0)) return hold(`Video thử ${c.approved + 1}/${c.trial}. Duyệt đủ ${c.trial} video thì app tự đăng các video sau.`, 'Video thử chờ duyệt');
+    try { const r = await this.claude.review({ channel: c, product, video: v, images: v.scenes.map(x => x.aiFile).filter(Boolean) }); if (!r.ok || r.problems.length) return hold(r.problems.join(' ') || 'Claude chưa yên tâm về video này.'); }
+    catch (e) { return hold(`Chưa kiểm tra được: ${e.message}`); }
+    if (v.status !== 'choduyet' || !c.autoPost) return false; // anh đã đổi ý trong lúc kiểm tra
+    v.hold = ''; this.approve(v.id); s.log(`"${v.title}" đã qua kiểm tra, tự lên lịch.`); return true;
+  }
+  // Học giọng viết từ bài của chính Page, hoặc từ các bài anh dán vào.
+  async learnVoice(id, text) {
+    const c = this.store.must('channels', id); if (!text && !this.connected(c)) throw new Error('Kênh chưa kết nối Facebook. Anh dán vài bài viết vào ô bên dưới.');
+    const raw = text ? text.split(/\n\s*\n/) : await this.fb().posts(c.pageId, this.token(c));
+    const L = raw.map(x => x.replace(/https?:\/\/\S+/g, '').replace(/(?:\+?84|0)(?:[\s.-]?\d){9}/g, '').trim()).filter(x => x.length >= 40).slice(0, 25).map(x => x.slice(0, 1200));
+    if (text ? !L.length : L.length < 3) throw new Error('Chưa đủ bài có lời để học giọng viết (mỗi bài từ 40 ký tự). Anh dán thêm vài bài vào ô bên dưới.');
+    this.store.update('channels', id, { voice: (await this.claude.voice(L)).guide }); this.store.log(`Đã học giọng viết của ${c.pageName || c.name} từ ${L.length} đoạn.`); return L.length;
+  }
+  // Bật chạy tự động cho một Page. Nếu chọn hệ kênh có sẵn thì nối Page vào hệ đó để dùng chung sản phẩm.
+  autoRun(id, p) {
+    const s = this.store; let c = s.must('channels', id); if (!this.connected(c)) throw new Error('Kênh này chưa kết nối Facebook. Anh vào Cài đặt để kết nối trước.');
+    if (!s.secrets.anthropic) throw new Error('Chưa có khóa API Claude. Anh vào Cài đặt để nhập trước.');
+    if (p.base && p.base !== id) {
+      const b = s.must('channels', p.base); if (b.platform !== 'facebook' || b.pageId) throw new Error('Hệ kênh này đã nối với Page khác.'); if (c.code) throw new Error('Page này đã thuộc một hệ kênh.');
+      Object.assign(b, { pageId: c.pageId, pageName: c.pageName || c.name, url: c.url, stats: c.stats, history: c.history, importedAt: c.importedAt, page: c.page, approved: c.approved, voice: c.voice });
+      for (const k of ['videos', 'comments', 'sales']) for (const x of s.data[k]) if (x.channelId === id) x.channelId = b.id;
+      s.remove('channels', id); c = b;
+    }
+    Object.assign(c, { topic: p.topic, audience: p.audience, tone: p.tone, slots: p.slots, trial: p.trial, autoContent: true, autoPost: true, autoReply: !!p.autoReply, solo: true, stopped: '', fails: 0 }); if (c.code && this.ws.root) this.ws.saveChannel(c);
+    s.data.settings.autopilot = true; s.save(); s.log(`Đã bật chạy tự động cho ${c.pageName || c.name}.`); return c.id;
+  }
+  stopRun(id, why = '') { const c = this.store.update('channels', id, { autoContent: false, autoPost: false, autoReply: false, stopped: why }); this.store.log(`Đã dừng chạy tự động ${c.pageName || c.name}${why ? ': ' + why : '.'}`, why ? 'loi' : 'tin'); if (why) this.notify('App đã dừng kênh', `${c.pageName || c.name}: ${why}`); }
   // Cảnh chưa có hình thật thì nhờ Gemini vẽ minh họa. Lỗi thì dùng nền chữ, không làm hỏng cả video.
   async drawScenes(v, product) {
     const s = this.store; if (!s.data.settings.geminiImages || !this.gemini?.ready) return;
@@ -123,7 +153,7 @@ class Engine {
   }
   // Duyệt một lần, xếp lịch cho các trang cùng hệ kênh trên nền tảng khác.
   fanout(v, c) {
-    const s = this.store; if (!c.code || v.cloneOf) return;
+    const s = this.store; if (!c.code || v.cloneOf || c.solo) return; // kênh chạy tự động không tạo việc đăng tay ở nền tảng khác
     for (const o of s.data.channels.filter(o => o.code === c.code && o.id !== c.id && o.platform !== c.platform && !s.data.videos.some(x => x.file === v.file && x.channelId === o.id)))
       s.add('videos', { cloneOf: v.id, external: true, channelId: o.id, productId: v.productId, kind: v.kind, title: v.title, caption: v.caption, hashtags: v.hashtags, pinned: v.pinned, aiVoice: v.aiVoice, aiImage: v.aiImage, file: v.file, seconds: v.seconds, scenes: [], status: 'dalich', scheduledAt: R.nextSlot(o, s.data.videos) });
   }
@@ -150,10 +180,11 @@ class Engine {
     s.update('videos', v.id, { status: 'dangdang', finalCaption: caption });
     try {
       const r = await this.fb().publishReel(c.pageId, this.token(c), v.file, { title: v.title, description: caption, ai: v.aiVoice || v.aiImage }, id => s.update('videos', v.id, { postId: id }));
-      this.markPosted(v.id, r.url, { postId: r.id, link });
+      c.fails = 0; this.markPosted(v.id, r.url, { postId: r.id, link });
     } catch (e) {
       s.update('videos', v.id, { status: 'loi', error: e.message + (v.postId ? ' (File đã tải lên, hãy kiểm tra Page trước khi đăng lại.)' : '') });
       s.log(`Đăng "${v.title}" thất bại: ${e.message}`, 'loi'); this.notify('Đăng video thất bại', v.title);
+      c.fails = (c.fails || 0) + 1; if (c.autoPost && (c.fails >= 2 || e.code === 190)) this.stopRun(c.id, e.code === 190 ? 'Mã truy cập Facebook hết hạn, anh kết nối lại trong Cài đặt.' : 'Đăng lỗi 2 lần liên tiếp.');
     }
   }
   markPosted(id, url, extra = {}) {
@@ -296,7 +327,7 @@ class Engine {
         c.stats.views = s.data.videos.filter(v => v.channelId === c.id).reduce((a, v) => a + (v.views || 0), 0);
         this.snapshotDay(c, now); this.spotHot(c, now);
         if (ask) try { c.page = await this.fb().page(c.pageId, this.token(c)); } catch (e) { c.page = null; if (e.code !== 100) chan(e); }
-      } catch (e) { s.log(`Không đọc được số liệu ${c.name}: ${e.message}`, 'loi'); }
+      } catch (e) { s.log(`Không đọc được số liệu ${c.name}: ${e.message}`, 'loi'); if (e.code === 190 && c.autoPost) this.stopRun(c.id, 'Mã truy cập Facebook hết hạn, anh kết nối lại trong Cài đặt.'); }
       if (!before && R.linkEligibility(c, now).ok) { s.log(`${c.name} đã đủ điều kiện gắn link sản phẩm.`); this.notify('Kênh đủ điều kiện gắn link', c.name); }
     }
     s.save();
@@ -326,7 +357,7 @@ class Engine {
   // ---- Tự lái ----
   async fillQueue(now = Date.now()) {
     const s = this.store;
-    for (const c of s.data.channels.filter(c => c.autoContent && c.topic)) {
+    for (const c of s.data.channels.filter(c => c.autoContent && c.topic && this.connected(c))) {
       const mine = s.data.videos.filter(v => v.channelId === c.id);
       const queued = mine.filter(v => ['dangdung', 'choduyet', 'dalich'].includes(v.status)).length;
       if (queued >= c.slots.length * s.data.settings.queueDays) continue;

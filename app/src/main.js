@@ -51,7 +51,7 @@ const api = {
   testClaude: async () => { const c = claude.client(); await c.models.retrieve(store.data.settings.model); return 'Kết nối Claude tốt.'; },
   connectFacebook: ({ token, appId, appSecret }) => { if (!token?.trim()) throw new Error('Anh chưa dán mã truy cập.'); return engine.connectPages(token.trim(), appId?.trim(), appSecret?.trim()); },
   saveChannel: c => {
-    const p = pick(c, ['name', 'code', 'hook', 'hashtags', 'mix', 'kpi', 'platform', 'url', 'topic', 'audience', 'tone', 'slots', 'autoContent', 'autoPost', 'autoReply', 'linkRule', 'linkOverride']);
+    const p = pick(c, ['name', 'code', 'hook', 'hashtags', 'mix', 'kpi', 'platform', 'url', 'topic', 'audience', 'tone', 'slots', 'autoContent', 'autoPost', 'autoReply', 'linkRule', 'linkOverride', 'voice']);
     if (!p.name?.trim()) throw new Error('Kênh cần có tên.');
     if (p.url && !R.isHttp(p.url)) throw new Error('Link kênh phải bắt đầu bằng http.');
     if (p.code && !/^[\w-]+$/.test(p.code)) throw new Error('Mã hệ kênh chỉ gồm chữ không dấu, số, gạch dưới.');
@@ -81,7 +81,11 @@ const api = {
   saveVideo: v => { const o = store.must('videos', v.id); if (['dangdang', 'dadang', 'dangdung'].includes(o.status)) throw new Error('Không sửa được video ở trạng thái này.');
     const p = pick(v, ['title', 'caption', 'hashtags', 'scenes', 'scheduledAt']); if ('scheduledAt' in p && !Number.isFinite(p.scheduledAt)) throw new Error('Giờ đăng không hợp lệ.'); store.update('videos', v.id, p); if (o.status === 'dalich' && !o.cloneOf) { engine.dropClones(o.id); engine.fanout(o, store.must('channels', o.channelId)); } },
   renderVideo: id => engine.renderVideo(id).then(() => null),
-  approve: ids => { ids.forEach(id => engine.approve(id)); },
+  approve: ids => { ids.forEach(id => { const v = engine.approve(id), c = store.must('channels', v.channelId); v.hold = ''; if (!v.cloneOf) c.approved = (c.approved || 0) + 1; }); store.save(); },
+  learnVoice: ({ id, text }) => engine.learnVoice(id, String(text || '').trim()),
+  autoRun: async p => { const slots = p.slots || [], t = Number(p.trial); if (!p.topic?.trim()) throw new Error('Kênh cần có chủ đề.'); if (!slots.length || !slots.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x))) throw new Error('Khung giờ có dạng 11:00, cách nhau bằng dấu phẩy.'); if (!(t >= 0 && t <= 20)) throw new Error('Số video thử từ 0 đến 20.');
+    const id = engine.autoRun(p.id, { ...p, slots, trial: t }); if (!store.must('channels', id).voice) try { await engine.learnVoice(id); } catch (e) { store.log(`Chưa học được giọng viết: ${e.message}`, 'canhbao'); } engine.tick(); return id; },
+  stopRun: id => engine.stopRun(id),
   unapprove: id => { if (store.must('videos', id).status !== 'dalich') throw new Error('Video không ở trạng thái đã lên lịch.'); store.update('videos', id, { status: 'choduyet' }); engine.dropClones(id); },
   markPosted: ({ id, url }) => { const v = store.must('videos', id); if (!['chotay', 'goi'].includes(v.status)) throw new Error('Video không ở trạng thái chờ đăng tay.'); if (url && !R.isHttp(url)) throw new Error('Link bài phải bắt đầu bằng http.'); engine.markPosted(id, url, { link: 'khong' }); },
   deleteVideo: async id => { const v = store.must('videos', id); if (v.status === 'dangdang' || v.status === 'dangdung') throw new Error('Video đang được xử lý.');

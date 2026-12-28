@@ -14,7 +14,7 @@ const DEFAULTS = () => ({
 
 const CHANNEL = () => ({
   platform: 'facebook', code: '', hook: '', hashtags: [], mix: { giatri: 60, review: 30, chotdon: 10 }, kpi: { followers: 100, views: 10000 }, history: [], name: '', url: '', topic: '', audience: '', tone: 'Thân thiện, thật, dễ hiểu',
-  pageId: '', slots: ['11:00', '19:30'], autoContent: true, autoPost: false, autoReply: false,
+  pageId: '', slots: ['11:00', '19:30'], autoContent: true, autoPost: false, autoReply: false, trial: 3, approved: 0, voice: '',
   linkRule: { minFollowers: 1000, minPosts: 20, minViews: 10000, minDays: 14 }, linkOverride: '',
   stats: { followers: 0, posts: 0, views: 0 }, kit: null,
 });

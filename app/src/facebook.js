@@ -78,6 +78,8 @@ class Facebook {
       const out = {}; for (const n of L) Object.assign(out, await this.insights(path, token, [n], params)); return out;
     }
   }
+  // Lời các bài do chính Page viết, mới nhất trước.
+  async posts(pageId, token) { return ((await this.call('GET', `${pageId}/posts`, token, { fields: 'message,created_time', limit: 100 })).data || []).map(x => x.message || '').filter(Boolean); }
   // Danh sách Reels đã đăng trên Page từ một mốc thời gian, kể cả bài đăng tay.
   async reels(pageId, token, since) {
     const get = async fields => { const out = []; let after;

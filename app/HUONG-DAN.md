@@ -65,6 +65,16 @@ Mục **Báo cáo** cho xem 7, 28 hoặc 90 ngày của từng kênh: tăng trư
 
 Vào **Bình luận**, bấm **Xóa dữ liệu người xem**, nhập tên hiển thị của họ, rồi báo lại cho họ. App tự xóa bình luận sau 12 tháng và số liệu sau 24 tháng.
 
+### Chạy tự động một Page
+
+Kết nối Facebook xong, vào **Kênh**, bấm **Chạy tự động** ở Page cần chạy. App tự viết, dựng, đăng video, gắn link khi đủ điều kiện và trả lời bình luận thông thường.
+
+- Lần đầu bật, app đọc các bài Page đã đăng để học giọng viết. Muốn chính xác hơn thì bấm **Học giọng viết** và dán 5-10 bài do chủ trang tự viết.
+- Mặc định 3 video đầu cần anh duyệt, sau đó app tự đăng. Mỗi video vẫn qua một lượt kiểm tra riêng của Claude; video có vấn đề được giữ lại ở mục **Video**.
+- Đăng lỗi 2 lần liên tiếp hoặc mã truy cập hết hạn thì app dừng kênh đó và báo anh.
+- Ảnh, clip thật để trong `raw_images`, `raw_clips` của sản phẩm sẽ được dùng trước hình AI.
+- Muốn dừng: bấm **Dừng tự động** ở kênh, hoặc bỏ tích **Tự lái** để dừng tất cả. Bài đã lên lịch vẫn đăng, muốn bỏ thì vào **Video** bấm **Bỏ duyệt**.
+
 ### Tự lái
 
 Bật **Tự lái** thì Claude tự làm video đủ số ngày đã đặt, đọc bình luận và soạn trả lời. Mặc định vẫn chờ anh duyệt. Muốn chạy hoàn toàn tự động cho kênh nào, vào **Sửa kênh** và bật **Tự đăng** và **Tự trả lời**. Khiếu nại, hoàn tiền, sức khỏe và câu trả lời có link luôn được để lại cho anh. Mỗi giờ app tự trả lời tối đa 20 bình luận.

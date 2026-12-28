@@ -11,7 +11,9 @@ async function fake() {
       if (q.tools) { const s = st.agentSteps.shift(); return s ? msg([{ type: 'tool_use', id: 'toolu_' + st.agentSteps.length, name: s[0], input: s[1] }], 'tool_use') : msg([{ type: 'text', text: 'Em làm xong rồi ạ.' }]); }
       const props = q.output_config.format.schema.properties;
       let out;
-      if (props.scenes) out = st.script;
+      if (props.guide) out = { guide: 'Xưng mình, câu ngắn, hay hỏi lại.' };
+      else if (props.problems) out = st.review || { ok: true, problems: [] };
+      else if (props.scenes) out = st.script;
       else if (props.items) out = { items: JSON.parse(q.messages[0].content.split('Bình luận: ').pop()).map(x => /hoàn tiền/.test(x.binhLuan) ? { id: x.id, action: 'can_nguoi', reply: 'Dạ', reason: 'khiếu nại' } : /link lạ/.test(x.binhLuan) ? { id: x.id, action: 'tra_loi', reply: 'Xem tại http://evil.example', reason: '' } : { id: x.id, action: 'tra_loi', reply: 'Dạ cảm ơn bạn đã xem ạ', reason: '' }) };
       else if (props.pinned) out = { hook: 'Góc tắm bừa bộn?', caption: 'Gọn trong 5 phút', hashtags: ['nhatam'], pinned: 'Xem kệ ở đây http://x.vn/1' };
       else out = { names: ['Bếp Nhỏ'], bio: 'Mẹo bếp', audience: 'Người thuê trọ', tone: 'vui', pillars: ['Mẹo'], avatarPrompt: 'a', coverPrompt: 'b', firstWeek: ['1'] };
@@ -34,6 +36,7 @@ async function fake() {
     if (p === 'PG1/video_reels' && req.method === 'GET') return send({ data: st.reels || [] });
     if (/^EXT\d+$/.test(p)) return send({ views: st.extViews?.[p] ?? 500 });
     if (/^EXT\d+\/video_insights$/.test(p)) return send({ data: [] });
+    if (p === 'PG1/posts') return send({ data: ['Hôm nay mình dọn lại góc bếp nhỏ, nhẹ cả người luôn các mẹ ạ. Gọi 0912 345 678', 'Sáng ra pha ấm trà, ngồi nhìn cái cây mới nhú mầm mà vui.', 'Các mẹ có hay để dành hũ thủy tinh không, mình thì mê lắm đó.', 'ngắn'].map(message => ({ message })) });
     if (p === 'PG1/insights') return send({ data: [['page_total_media_view_unique', 8000], ['page_views_total', 300], ['page_daily_unfollows_unique', 5]].map(([name, value]) => ({ name, values: [{ value: 1 }, { value }] })) });
     if (p === 'VID1/comments' && req.method === 'GET') return send({ data: st.comments });
     if (/\/comments$/.test(p)) { if (st.failComment-- > 0) return err('chưa xử lý xong'); return send({ id: 'CMT' + st.calls.length }); }
