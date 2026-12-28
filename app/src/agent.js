@@ -27,7 +27,7 @@ function tools(engine, confirm) {
       videoTotNhat30Ngay: R.topVideos(s.data.videos).map(v => ({ tieuDe: v.title, kenh: v.channelId, luotXem: v.views })),
       loiGanDay: s.data.log.filter(l => l.level === 'loi').slice(0, 8).map(l => l.text),
     })),
-    t('xem_bao_cao', 'Báo cáo chi tiết từng kênh trong 7, 28 hoặc 90 ngày: tăng trưởng, tương tác, thời gian xem, bình luận, đơn hàng, hiệu quả theo loại nội dung và khung giờ. Tỷ lệ là số từ 0 đến 1. null nghĩa là chưa có số liệu, không phải bằng 0. covered là số ngày thật sự có số liệu.',
+    t('xem_bao_cao', 'Báo cáo chi tiết từng kênh trong 7, 28 hoặc 90 ngày: tăng trưởng, tương tác, thời gian xem, bình luận, đơn hàng, hiệu quả theo loại nội dung và khung giờ. Tỷ lệ là số từ 0 đến 1. null nghĩa là chưa có số liệu, không phải bằng 0. covered là số ngày thật sự có số liệu. grade là đánh giá kênh: donsuc (nên dồn sức), theodoi, tamdung (nên tạm dừng), chuadu. hot của video là số lần vượt mức thường ngày.',
       { soNgay: z.enum(['7', '28', '90']), kenhId: z.string().optional() }, i => engine.report(+i.soNgay).filter(r => !i.kenhId || r.id === i.kenhId).map(({ series, videos, ...r }) => ({ ...r, videos: videos.slice(0, i.kenhId ? 30 : 5) }))),
     t('tao_ho_so_kenh', 'Tạo hồ sơ kênh trong app và soạn bộ nhận diện (tên, mô tả, ý tưởng tuần đầu). Không tạo tài khoản trên mạng xã hội.',
       { ten: z.string(), nenTang: platform, chuDe: z.string(), khachHang: z.string(), giongDieu: z.string().optional(), khungGio: z.array(slot).optional() }, async i => {

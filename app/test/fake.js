@@ -25,12 +25,15 @@ async function fake() {
     st.calls.push({ m: req.method, p: u.pathname, q: Object.fromEntries(u.searchParams), size: b.length, b: b.length < 5000 ? Object.fromEntries(new URLSearchParams(b.toString())) : null, auth: req.headers.authorization });
     const p = u.pathname.replace('/v27.0/', ''), err = (m, c = 400) => send({ error: { message: m, code: 100 } }, c);
     if (p === 'me/accounts') return send({ data: [{ id: 'PG1', name: 'Bếp Nhỏ', link: 'https://www.facebook.com/bepnho', access_token: 'PTOK', followers_count: st.followers }] });
-    if (p === 'PG1/video_reels') { const phase = new URLSearchParams(b.toString()).get('upload_phase'); if (phase === 'start') return send({ video_id: 'VID1', upload_url: `http://127.0.0.1:${srv.address().port}/up` }); return st.failFinish ? err('hỏng') : send({ success: true }); }
+    if (p === 'PG1/video_reels' && req.method === 'POST') { const phase = new URLSearchParams(b.toString()).get('upload_phase'); if (phase === 'start') return send({ video_id: 'VID1', upload_url: `http://127.0.0.1:${srv.address().port}/up` }); return st.failFinish ? err('hỏng') : send({ success: true }); }
     if (p === '/up') return send({ success: true });
     if (p === 'PG1') return send({ followers_count: st.followers });
     if (p === 'VID1' && u.searchParams.get('fields') === 'status') return send({ status: st.fbStatus });
     if (p === 'VID1') return send({ views: 20000 });
     if (p === 'VID1/video_insights') return st.noPerm ? send({ error: { message: '(#200) thiếu quyền read_insights', code: 200 } }, 403) : send({ data: [['post_impressions_unique', 15000], ['post_video_avg_time_watched', 4500], ['post_video_followers', 12], ['post_video_likes_by_reaction_type', { REACTION_LIKE: 900 }], ['post_video_social_actions', { COMMENT: 60, SHARE: 40 }]].map(([name, value]) => ({ name, values: [{ value }] })) });
+    if (p === 'PG1/video_reels' && req.method === 'GET') return send({ data: st.reels || [] });
+    if (/^EXT\d+$/.test(p)) return send({ views: st.extViews?.[p] ?? 500 });
+    if (/^EXT\d+\/video_insights$/.test(p)) return send({ data: [] });
     if (p === 'PG1/insights') return send({ data: [['page_total_media_view_unique', 8000], ['page_views_total', 300], ['page_daily_unfollows_unique', 5]].map(([name, value]) => ({ name, values: [{ value: 1 }, { value }] })) });
     if (p === 'VID1/comments' && req.method === 'GET') return send({ data: st.comments });
     if (/\/comments$/.test(p)) { if (st.failComment-- > 0) return err('chưa xử lý xong'); return send({ id: 'CMT' + st.calls.length }); }

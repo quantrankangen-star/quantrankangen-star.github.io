@@ -23,7 +23,7 @@ const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in (o || {})).ma
 function snapshot() {
   const d = store.data;
   return { settings: d.settings, kinds: R.KINDS, channels: d.channels.map(c => ({ ...c, history: undefined, stock: engine.stock(c), week: R.weekly(c, d.videos, d.comments), nextKind: R.nextKind(c, d.videos), connected: engine.connected(c), link: R.linkEligibility(c) })), products: d.products.filter(p => !p.hidden).map(p => ({ ...p, ...engine.ws.counts(p), files: engine.ws.finals(p), realLink: R.isRealLink(p.link), media: listMedia(p.mediaDir).length })),
-    top: R.topVideos(d.videos), videos: d.videos.slice(-400), comments: d.comments.slice(-400), log: d.log.slice(0, 200), spent: claude.spentToday(), crossDone: d.crossDone,
+    top: R.topVideos(d.videos), hot: d.videos.filter(v => v.hotAt && Date.now() - v.publishedAt < 14 * R.NGAY && R.breakout(v, d.videos)).sort((a, b) => b.publishedAt - a.publishedAt).slice(0, 8).map(v => ({ id: v.id, channelId: v.channelId, title: v.title, views: v.views, url: v.url, ...R.breakout(v, d.videos) })), videos: [...d.videos.filter(v => !v.imported).slice(-400), ...d.videos.filter(v => v.imported).sort((a, b) => a.publishedAt - b.publishedAt).slice(-200)], comments: d.comments.slice(-400), log: d.log.slice(0, 200), spent: claude.spentToday(), crossDone: d.crossDone,
     has: { anthropic: !!store.secrets.anthropic, google: !!store.secrets.google, gemini: gemini.ready }, geminiToday: gemini.imagesToday(), version: app.getVersion() };
 }
 
@@ -85,7 +85,7 @@ const api = {
   unapprove: id => { if (store.must('videos', id).status !== 'dalich') throw new Error('Video không ở trạng thái đã lên lịch.'); store.update('videos', id, { status: 'choduyet' }); engine.dropClones(id); },
   markPosted: ({ id, url }) => { const v = store.must('videos', id); if (!['chotay', 'goi'].includes(v.status)) throw new Error('Video không ở trạng thái chờ đăng tay.'); if (url && !R.isHttp(url)) throw new Error('Link bài phải bắt đầu bằng http.'); engine.markPosted(id, url, { link: 'khong' }); },
   deleteVideo: async id => { const v = store.must('videos', id); if (v.status === 'dangdang' || v.status === 'dangdung') throw new Error('Video đang được xử lý.');
-    if (!await confirm(`Xóa video "${v.title}" khỏi app?`, (v.external || !v.file ? 'File video của anh vẫn giữ nguyên.' : 'File video app dựng cũng bị xóa.') + ' Bài đã đăng trên mạng không bị ảnh hưởng.')) return; engine.dropClones(id); store.remove('videos', id); if (v.file && !v.external && !store.data.videos.some(x => x.file === v.file)) fs.rmSync(v.file, { force: true }); },
+    if (!await confirm(`Xóa video "${v.title}" khỏi app?`, (v.external || !v.file ? 'File video của anh vẫn giữ nguyên.' : 'File video app dựng cũng bị xóa.') + ' Bài đã đăng trên mạng không bị ảnh hưởng.')) return; if (v.postId) store.data.skipPosts = [...store.data.skipPosts, v.postId].slice(-5000); engine.dropClones(id); store.remove('videos', id); if (v.file && !v.external && !store.data.videos.some(x => x.file === v.file)) fs.rmSync(v.file, { force: true }); },
   linkText: id => { const v = store.must('videos', id), p = store.must('products', v.productId); return R.linkComment(p, store.data.settings, v.pinned); },
   showFile: id => shell.showItemInFolder(store.must('videos', id).file),
   openUrl: u => { if (R.isHttp(u)) shell.openExternal(u); },

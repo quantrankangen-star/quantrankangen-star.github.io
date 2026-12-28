@@ -78,6 +78,15 @@ class Facebook {
       const out = {}; for (const n of L) Object.assign(out, await this.insights(path, token, [n], params)); return out;
     }
   }
+  // Danh sách Reels đã đăng trên Page từ một mốc thời gian, kể cả bài đăng tay.
+  async reels(pageId, token, since) {
+    const get = async fields => { const out = []; let after;
+      do { const j = await this.call('GET', `${pageId}/video_reels`, token, { fields, since: Math.floor(since / 1000), limit: 100, ...(after && { after }) }); out.push(...(j.data || [])); after = j.paging?.next ? j.paging.cursors?.after : null; } while (after && out.length < 500);
+      return out; };
+    let L; try { L = await get('id,title,description,created_time,length,permalink_url'); } catch (e) { if (e.code !== 100) throw e; L = await get('id,description,created_time'); }
+    const at = x => x == null ? NaN : /^\d+$/.test(x) ? x * 1000 : Date.parse(x);
+    return L.map(x => ({ id: String(x.id), title: x.title || '', description: x.description || '', t: at(x.created_time ?? x.updated_time), seconds: Number.isFinite(x.length) ? Math.round(x.length) : undefined, url: /^\//.test(x.permalink_url || '') ? 'https://www.facebook.com' + x.permalink_url : x.permalink_url || `https://www.facebook.com/reel/${x.id}` })).filter(x => x.t >= since);
+  }
   // Số liệu chi tiết của một Reels. Chỉ số nào không đọc được thì bỏ trống.
   async reel(videoId, token) {
     const r = await this.insights(`${videoId}/video_insights`, token, REEL, { period: 'lifetime' }), num = x => Number.isFinite(x) ? x : undefined, obj = x => x && typeof x === 'object';

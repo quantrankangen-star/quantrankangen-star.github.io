@@ -8,9 +8,9 @@ const ratio = (a, b) => (Number.isFinite(a) && b > 0 ? a / b : null);
 const engaged = v => { const m = v.m || {}, k = known(['likes', 'comments', 'shares'], x => m[x]); return k.length === 3 ? sum(k) : null; };
 const CHO = ['moi', 'choduyet', 'cannguoi'];
 
-function videoRow(v, products = []) {
+function videoRow(v, products = [], all = [], now) {
   const m = v.m || {}, e = engaged(v);
-  return { id: v.id, title: v.title, kind: v.kind, product: products.find(p => p.id === v.productId)?.name || '', publishedAt: v.publishedAt, url: v.url || '', seconds: v.seconds || null, linked: v.link === 'dagan', statsAt: v.statsAt || null,
+  return { id: v.id, title: v.title, kind: v.kind, product: products.find(p => p.id === v.productId)?.name || '', publishedAt: v.publishedAt, url: v.url || '', seconds: v.seconds || null, linked: v.link === 'dagan', imported: !!v.imported, hot: R.breakout(v, all, now)?.times ?? null, statsAt: v.statsAt || null,
     views: v.views ?? null, reach: m.reach ?? null, likes: m.likes ?? null, comments: m.comments ?? null, shares: m.shares ?? null, follows: m.follows ?? null, avgSec: m.avgSec ?? null,
     engagement: ratio(e, v.views), watched: ratio(m.avgSec, v.seconds) };
 }
@@ -23,7 +23,7 @@ function channelReport(c, data, { days = 28, now = Date.now(), stock = 0, connec
   const from = now - days * R.NGAY, s = c.stats || {}, h = c.history || [], page = connected ? c.page?.[days === 7 ? 'week' : days === 28 ? 'days_28' : ''] || {} : {};
   const base = [...h].reverse().find(x => x.t <= from) || h[0], last = h.at(-1);
   const covered = base && last ? Math.min(days, (last.t - base.t) / R.NGAY) : 0, hasGrowth = covered >= 0.8;
-  const rows = data.videos.filter(v => v.channelId === c.id && v.status === 'dadang' && v.publishedAt > from).map(v => videoRow(v, data.products)).sort((a, b) => b.publishedAt - a.publishedAt);
+  const rows = data.videos.filter(v => v.channelId === c.id && v.status === 'dadang' && v.publishedAt > from).map(v => videoRow(v, data.products, data.videos, now)).sort((a, b) => b.publishedAt - a.publishedAt);
   const cm = data.comments.filter(x => x.channelId === c.id && x.t > from), sales = (data.sales || []).filter(x => x.channelId === c.id && x.day > R.dayKey(from) && x.day <= R.dayKey(now));
   const waiting = data.comments.filter(x => x.channelId === c.id && CHO.includes(x.status)).length, replied = cm.filter(x => x.status === 'datraloi').length, need = cm.filter(x => x.status !== 'boqua').length;
   const series = h.filter(x => x.t > from || x === base).map((x, i, a) => ({ day: x.day, t: x.t, followers: x.followers, views: i ? Math.max(0, x.views - a[i - 1].views) : null, gap: i ? Math.max(1, Math.round((x.t - a[i - 1].t) / R.NGAY)) : 0 }));
@@ -47,6 +47,25 @@ function channelReport(c, data, { days = 28, now = Date.now(), stock = 0, connec
   return r;
 }
 
+// Chấm từng kênh theo các bài đăng trước 2 đến 60 ngày. Chỉ là gợi ý, app không tự dừng kênh nào.
+const MIN_POSTS = 8, MIN_PAUSE = 20;
+function grades(channels, data, now = Date.now()) {
+  const g = {}, n = x => Math.round(x).toLocaleString('vi-VN');
+  for (const c of channels) {
+    const all = data.videos.filter(v => v.channelId === c.id && v.status === 'dadang' && Number.isFinite(v.views)), L = all.filter(v => now - v.publishedAt >= 2 * R.NGAY && now - v.publishedAt < 60 * R.NGAY).sort((a, b) => a.publishedAt - b.publishedAt).map(v => v.views), h = L.length >> 1;
+    const old = R.middle(L.slice(0, h)); g[c.id] = { platform: c.platform, posts: L.length, usual: R.middle(L), trend: L.length >= MIN_POSTS && old > 0 ? R.middle(L.slice(-h)) / old : null, hot: all.filter(v => R.breakout(v, all, now)).length };
+  }
+  for (const x of Object.values(g)) {
+    const peers = Object.values(g).filter(y => y !== x && y.platform === x.platform && y.posts >= MIN_POSTS), peer = peers.length >= 2 ? R.middle(peers.map(y => y.usual)) : null, dir = x.trend == null ? '' : x.trend >= 1.2 ? ', đang tăng' : x.trend <= 0.8 ? ', đang giảm' : ', đi ngang', base = `Mức xem thường ngày ${n(x.usual || 0)}${dir}.`;
+    const set = (level, reason) => Object.assign(x, { level, reason });
+    if (x.posts < MIN_POSTS) set('chuadu', `Mới có ${x.posts} bài đủ 2 ngày tuổi, cần ${MIN_POSTS} bài mới chấm được.`);
+    else if ((x.hot || peer && x.usual >= 2 * peer) && !(x.trend < 0.7)) set('donsuc', `${base} ${x.hot ? `Có ${x.hot} bài bật trong 30 ngày.` : `Gấp ${(x.usual / peer).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} lần các kênh cùng nền tảng.`} Nên làm tiếp chủ đề đang chạy tốt.`);
+    else if (x.posts >= MIN_PAUSE && !x.hot && peer && x.usual < peer / 2 && !(x.trend > 1.1)) set('tamdung', `${base} Chưa bằng nửa các kênh cùng nền tảng (${n(peer)}) sau ${x.posts} bài. Nên tạm dừng, dồn công cho kênh khác hoặc đổi hẳn chủ đề.`);
+    else set('theodoi', `${base} Tiếp tục đăng và thử cách mở đầu khác.`);
+  }
+  return g;
+}
+
 // Những việc nên làm, rút thẳng từ số liệu ở trên.
 function todo(r, days, minStock, now) {
   const L = [], add = (level, text) => L.push({ level, text }), full = r.covered >= days * 0.8, n = x => Math.round(x).toLocaleString('vi-VN');
@@ -63,11 +82,11 @@ function todo(r, days, minStock, now) {
   return L;
 }
 
-const HEAD = [['Kênh', 'name'], ['Hệ kênh', 'code'], ['Nền tảng', 'platform'], ['Người theo dõi', 'followers'], ['Theo dõi mới', 'newFollowers'], ['Lượt xem mới', 'newViews'], ['Số ngày có số liệu', 'covered'], ['Bài đã đăng', 'posts'], ['Lượt xem TB mỗi bài', 'avgViews'], ['Tiếp cận (cộng từng video)', 'reach'], ['Thích', 'likes'], ['Bình luận trên bài', 'comments'], ['Chia sẻ', 'shares'], ['Tỷ lệ tương tác %', r => r.engagement == null ? null : r.engagement * 100], ['Xem TB (giây)', 'avgSec'], ['Xem TB (% độ dài)', r => r.watched == null ? null : r.watched * 100], ['Bình luận chờ xử lý', r => r.inbox.waiting], ['Tỷ lệ trả lời %', r => r.inbox.rate == null ? null : r.inbox.rate * 100], ['Kho video', 'stock'], ['Bài đã gắn link', 'linked'], ['Lượt bấm link', 'clicks'], ['Đơn hàng', 'orders'], ['Hoa hồng (đ)', 'commission']];
-const VHEAD = [['Kênh', 'channel'], ['Tiêu đề', 'title'], ['Ngày đăng', r => R.dayKey(r.publishedAt)], ['Loại', r => R.KINDS[r.kind] || ''], ['Sản phẩm', 'product'], ['Dài (giây)', 'seconds'], ['Lượt xem', 'views'], ['Tiếp cận', 'reach'], ['Thích', 'likes'], ['Bình luận', 'comments'], ['Chia sẻ', 'shares'], ['Theo dõi từ video', 'follows'], ['Tỷ lệ tương tác %', r => r.engagement == null ? null : r.engagement * 100], ['Xem TB (giây)', 'avgSec'], ['Link bài', 'url']];
+const HEAD = [['Kênh', 'name'], ['Đánh giá', r => ({ donsuc: 'Dồn sức', theodoi: 'Theo dõi thêm', tamdung: 'Nên tạm dừng' })[r.grade?.level] || 'Chưa đủ số liệu'], ['Hệ kênh', 'code'], ['Nền tảng', 'platform'], ['Người theo dõi', 'followers'], ['Theo dõi mới', 'newFollowers'], ['Lượt xem mới', 'newViews'], ['Số ngày có số liệu', 'covered'], ['Bài đã đăng', 'posts'], ['Lượt xem TB mỗi bài', 'avgViews'], ['Tiếp cận (cộng từng video)', 'reach'], ['Thích', 'likes'], ['Bình luận trên bài', 'comments'], ['Chia sẻ', 'shares'], ['Tỷ lệ tương tác %', r => r.engagement == null ? null : r.engagement * 100], ['Xem TB (giây)', 'avgSec'], ['Xem TB (% độ dài)', r => r.watched == null ? null : r.watched * 100], ['Bình luận chờ xử lý', r => r.inbox.waiting], ['Tỷ lệ trả lời %', r => r.inbox.rate == null ? null : r.inbox.rate * 100], ['Kho video', 'stock'], ['Bài đã gắn link', 'linked'], ['Lượt bấm link', 'clicks'], ['Đơn hàng', 'orders'], ['Hoa hồng (đ)', 'commission']];
+const VHEAD = [['Kênh', 'channel'], ['Tiêu đề', 'title'], ['Ngày đăng', r => R.dayKey(r.publishedAt)], ['Loại', r => R.KINDS[r.kind] || ''], ['Sản phẩm', 'product'], ['Dài (giây)', 'seconds'], ['Lượt xem', 'views'], ['Tiếp cận', 'reach'], ['Thích', 'likes'], ['Bình luận', 'comments'], ['Chia sẻ', 'shares'], ['Theo dõi từ video', 'follows'], ['Tỷ lệ tương tác %', r => r.engagement == null ? null : r.engagement * 100], ['Xem TB (giây)', 'avgSec'], ['Nguồn', r => r.imported ? 'Đăng ngoài app' : 'Từ app'], ['Link bài', 'url']];
 // Chữ bắt đầu bằng = + - @ được thêm dấu nháy để Excel không hiểu thành công thức.
 const cell = (x, dec) => x == null ? '' : typeof x === 'number' ? String(Math.round(x * 10) / 10).replace('.', dec) : /^[=+\-@\t\r]/.test(x) ? "'" + x : String(x);
 const sheet = (head, rows, dec) => ({ head: head.map(h => h[0]), rows: rows.map(r => Object.fromEntries(head.map(([t, k]) => [t, cell(typeof k === 'function' ? k(r) : r[k], dec)]))) });
 // Excel tiếng Việt dùng dấu phẩy thập phân và ngăn cột bằng chấm phẩy; Excel tiếng Anh thì ngược lại.
 const sheets = (reports, dec = ',') => ({ kenh: sheet(HEAD, reports, dec), video: sheet(VHEAD, reports.flatMap(r => r.videos.map(v => ({ ...v, channel: r.name }))), dec) });
-module.exports = { channelReport, sheets };
+module.exports = { grades, channelReport, sheets };

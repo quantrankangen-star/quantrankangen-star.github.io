@@ -54,6 +54,9 @@ Vào platform.claude.com, nạp tiền, tạo API key, rồi dán vào **Cài đ
 Mục **Báo cáo** cho xem 7, 28 hoặc 90 ngày của từng kênh: tăng trưởng so với mục tiêu, tương tác, thời gian xem, hiệu quả theo loại nội dung, khung giờ, sản phẩm, bình luận và bán hàng. Bấm **Nhờ Claude nhận xét** để Claude phân tích, **Xuất Excel** để lấy file.
 
 - **Facebook:** app tự đọc mỗi 3 giờ, cần quyền `read_insights`. Một số số liệu cả Page chỉ có khi Page từ 100 lượt thích, và Facebook thường trễ một ngày.
+- **Bài đăng ngoài app:** app tự đọc các Reels trên Page trong 90 ngày gần đây. App chỉ lấy số liệu, không đọc bình luận của các bài này. Page nhiều bài thì mất vài lượt mới đủ số.
+- **Video đang bật:** từ 1.000 lượt xem và gấp 3 lần mức thường ngày của Page. App báo một lần và có nút **Làm tiếp chủ đề này** ở Tổng quan.
+- **Đánh giá kênh:** Dồn sức, Theo dõi thêm, Nên tạm dừng hoặc Chưa đủ số liệu (cần 8 bài). Đây là gợi ý, app không tự dừng kênh nào.
 - **TikTok, YouTube:** bấm **Nhập số liệu kênh** đều mỗi tuần. Số của từng video nhập ở bảng cuối trang.
 - **Đơn hàng, hoa hồng:** bấm **Nhập đơn hàng**, lấy số từ trang báo cáo của chương trình tiếp thị liên kết.
 - Ô "chưa có" là chưa có số liệu, không phải bằng 0. Tăng trưởng cần ít nhất hai ngày có số liệu.

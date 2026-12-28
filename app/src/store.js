@@ -9,7 +9,7 @@ const DEFAULTS = () => ({
     geminiImages: true, geminiImagesPerDay: 40, geminiImageModel: 'gemini-nano-banana-2.1', geminiTtsModel: 'gemini-3.8-flash-tts', geminiVoice: 'Kore',
     crossEvery: 5, graphVersion: 'v27.0', openAtLogin: false,
   },
-  channels: [], products: [], videos: [], comments: [], log: [], usage: {}, geminiImages: {}, chat: [], crossDone: {}, sales: [], forgotten: [],
+  channels: [], products: [], videos: [], comments: [], log: [], usage: {}, geminiImages: {}, chat: [], crossDone: {}, sales: [], forgotten: [], skipPosts: [],
 });
 
 const CHANNEL = () => ({

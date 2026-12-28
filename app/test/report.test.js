@@ -37,3 +37,13 @@ test('hết hạn lưu thì xóa, người xem yêu cầu thì xóa cả bản s
   e.purge(now); assert.deepEqual(s.data.comments.map(x => x.id), ['1', '3']); assert.equal(s.data.channels[0].history.length, 1); assert.equal(s.data.videos[0].views, undefined);
   assert.equal(e.forget(' lan anh '), 1); assert.equal(s.data.forgotten[0].id, '1'); for (const f of fs.readdirSync(dir)) assert.ok(!fs.readFileSync(path.join(dir, f), 'utf8').includes('Lan Anh'), f);
 });
+test('bài bật: so với mức thường ngày của chính kênh', () => {
+  const L = [400, 500, 600, 500, 500].map((views, i) => post('n' + i, { views, publishedAt: D(5 + i) })), v = post('x', { views: 1600 });
+  assert.equal(R.breakout(v, [...L, v], now).usual, 500); assert.equal(R.breakout({ ...v, views: 900 }, L, now), null); assert.equal(R.breakout(v, L.slice(1), now), null); assert.equal(R.breakout({ ...v, publishedAt: D(40) }, L, now), null);
+});
+test('chấm kênh: đủ bài mới chấm, chỉ khuyên dừng khi có kênh khác để so', () => {
+  const { grades } = require('../src/report'), mk = (id, n, f) => [...Array(n)].map((_, i) => post(id + i, { channelId: id, views: f(i), publishedAt: D(3 + i) })), C = ids => ids.map(id => ({ id, platform: 'facebook' }));
+  const videos = [...mk('tot', 20, () => 5000), ...mk('vua', 20, () => 1500), ...mk('vua2', 20, () => 1600), ...mk('kem', 20, () => 300), ...mk('moi', 3, () => 9), ...mk('len', 20, i => i < 10 ? 600 : 200)], g = grades(C(['tot', 'vua', 'vua2', 'kem', 'moi', 'len']), { videos }, now);
+  assert.deepEqual(Object.values(g).map(x => x.level), ['donsuc', 'theodoi', 'theodoi', 'tamdung', 'chuadu', 'theodoi']); assert.equal(g.len.trend, 3);
+  assert.equal(grades(C(['kem']), { videos }, now).kem.level, 'theodoi');
+});

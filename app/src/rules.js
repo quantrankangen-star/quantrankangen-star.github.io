@@ -66,6 +66,14 @@ function weekly(channel, videos, comments, now = Date.now()) {
 }
 // Video nhiều lượt xem nhất trong 30 ngày.
 const topVideos = (videos, channelId, n = 5, now = Date.now()) => videos.filter(v => v.status === 'dadang' && v.views > 0 && now - v.publishedAt < 30 * NGAY && (!channelId || v.channelId === channelId)).sort((a, b) => b.views - a.views).slice(0, n);
+const middle = L => { const a = [...L].sort((x, y) => x - y), i = a.length >> 1; return a.length ? (a.length % 2 ? a[i] : (a[i - 1] + a[i]) / 2) : null; };
+// Bài đang bật: từ 1.000 lượt xem và gấp 3 lần mức thường ngày của chính kênh đó.
+// Mức thường ngày là trung vị của các bài khác, đăng trước 2 đến 60 ngày; cần ít nhất 5 bài mới xét.
+function breakout(v, videos, now = Date.now()) {
+  if (v.status !== 'dadang' || !(v.views >= 1000) || now - v.publishedAt > 30 * NGAY) return null;
+  const L = videos.filter(x => x !== v && x.channelId === v.channelId && x.status === 'dadang' && Number.isFinite(x.views) && now - x.publishedAt >= 2 * NGAY && now - x.publishedAt < 60 * NGAY).map(x => x.views);
+  if (L.length < 5) return null; const usual = middle(L); return v.views >= 3 * usual ? { usual: Math.round(usual), times: usual ? v.views / usual : null } : null;
+}
 // Link mẫu trong file CSV (DEMO_...) không bao giờ được đăng.
 const isRealLink = u => isHttp(u) && !/DEMO/i.test(u);
 
@@ -94,4 +102,4 @@ function costUsd(model, u = {}) {
 }
 const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-module.exports = { KINDS, topVideos, nextKind, weekly, isRealLink, linkEligibility, nextSlot, duePosts, buildCaption, linkComment, safeReply, isHttp, costUsd, dayKey, PRICES, PHUT, GIO, NGAY };
+module.exports = { middle, breakout, KINDS, topVideos, nextKind, weekly, isRealLink, linkEligibility, nextSlot, duePosts, buildCaption, linkComment, safeReply, isHttp, costUsd, dayKey, PRICES, PHUT, GIO, NGAY };
