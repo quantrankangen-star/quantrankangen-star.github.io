@@ -1,7 +1,7 @@
 {
   "name": "tro-ly-kenh",
   "productName": "Tro Ly Kenh",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Ứng dụng máy tính giúp xây kênh, dựng video, đăng bài và trả lời bình luận cùng Claude",
   "author": "Factory Uploader",
   "private": true,
@@ -10,7 +10,7 @@
     "start": "electron .",
     "test": "node --test test/*.test.js",
     "test:app": "electron test/e2e.js --no-sandbox",
-    "test:free": "electron test/e2e-free.js --no-sandbox",
+    "test:goi": "electron test/e2e-goi.js --no-sandbox",
     "build:win": "electron-builder --win --x64 --publish never",
     "prebuild:win": "npm install --no-save --force @ffmpeg-installer/win32-x64@4.1.0"
   },

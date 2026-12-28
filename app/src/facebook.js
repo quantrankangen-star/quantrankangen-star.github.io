@@ -50,6 +50,11 @@ class Facebook {
     await this.call('POST', `${pageId}/video_reels`, token, { upload_phase: 'finish', video_id: start.video_id, video_state: 'PUBLISHED', title, description, is_ai_generated: String(!!ai) });
     return { id: start.video_id, url: `https://www.facebook.com/reel/${start.video_id}` };
   }
+  async publishPhoto(pageId, token, file, caption, onUploaded) {
+    const f = new FormData(); f.append('caption', caption); f.append('source', new Blob([fs.readFileSync(file)], { type: /png$/i.test(file) ? 'image/png' : 'image/jpeg' }), 'anh.' + (/png$/i.test(file) ? 'png' : 'jpg'));
+    const r = await this.parse(await this.fetch(`${this.root}/${pageId}/photos`, { method: 'POST', body: f, headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5 * 60000) }));
+    const id = r.post_id || r.id; onUploaded?.(id); return { id, url: `https://www.facebook.com/${id}` };
+  }
   // Facebook xử lý video sau khi nhận: trả về 'xong', 'loi' kèm lý do, hoặc 'cho'.
   async status(videoId, token) {
     const s = (await this.call('GET', videoId, token, { fields: 'status' })).status || {}, ph = ['uploading_phase', 'processing_phase', 'publishing_phase'].map(k => s[k] || {});

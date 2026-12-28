@@ -76,22 +76,36 @@ class Engine {
     s.log(`Đã viết kịch bản "${v.title}" cho ${c.name}.`);
     return this.renderVideo(v.id);
   }
-  // Chạy không cần khóa: kịch bản mẫu kèm app, hoặc kịch bản anh dán vào. Hình lấy từ bộ hình có sẵn, app chỉ dựng.
-  addScripts(channelId, text) {
-    const s = this.store, dir = path.join(__dirname, 'trial'), arts = new Set(fs.readdirSync(path.join(dir, 'art')).map(f => f.slice(0, -4)));
-    let L; try { L = JSON.parse(text ? text.replace(/^[^[{]*/, '').replace(/[^\]}]*$/, '') : fs.readFileSync(path.join(dir, 'kich-ban.json'), 'utf8')); } catch { throw new Error('Kịch bản dán vào không đúng định dạng. Anh chép lại nguyên cả đoạn.'); }
-    L = (Array.isArray(L) ? L : [L]).slice(0, 10); const str = (x, n) => String(x ?? '').trim().slice(0, n);
-    L = L.map((v, i) => { const scenes = (Array.isArray(v?.scenes) ? v.scenes : []).slice(0, 12).map(x => ({ voice: str(x?.voice, 400), text: str(x?.text, 80), art: arts.has(x?.art) ? x.art : '', media: '', imagePrompt: '' })).filter(x => x.voice || x.text);
-      if (!str(v?.title, 150) || !scenes.length) throw new Error(`Kịch bản thứ ${i + 1} thiếu tiêu đề hoặc thiếu cảnh.`);
-      return { title: str(v.title, 150), caption: str(v.caption, 2000), hashtags: (Array.isArray(v.hashtags) ? v.hashtags : []).slice(0, 10).map(x => str(x, 40)), scenes }; });
-    const c = channelId ? s.must('channels', channelId) : this.addChannel({ name: 'Nhà Gọn (chạy thử)', topic: 'Mẹo nhà gọn, bếp nhanh cho người mẹ bận rộn', slots: ['19:30'], autoContent: false });
-    L = L.filter(v => !s.data.videos.some(o => o.channelId === c.id && o.title === v.title)); if (!L.length) throw new Error('Kênh này đã có các video này rồi.');
-    const out = path.join(this.videoDir, 'hinh-mau'); fs.mkdirSync(out, { recursive: true });
-    return L.map(v => { for (const x of v.scenes) if (x.art) { x.aiFile = path.join(out, x.art + '.jpg'); fs.writeFileSync(x.aiFile, fs.readFileSync(path.join(dir, 'art', x.art + '.jpg'))); } // ffmpeg không đọc được file nằm trong gói app
-      return s.add('videos', { channelId: c.id, productId: '', kind: 'giatri', free: true, ...v, status: 'nhap' }).id; });
+  // Nhập gói nội dung làm sẵn: thư mục có noi-dung.json cùng các file .mp4, .jpg. Không cần khóa nào.
+  // tay = true: người khác (Ngân An) đăng, app chỉ theo dõi lịch và nhắc. Nhập lại gói cũ thì chỉ thêm bài chưa có.
+  async importPack(dir, tay) {
+    const s = this.store, str = (x, n) => String(x ?? '').trim().slice(0, n); let k;
+    try { k = JSON.parse(fs.readFileSync(path.join(dir, 'noi-dung.json'), 'utf8').replace(/^\uFEFF/, '')); } catch { throw new Error('Thư mục này không có file noi-dung.json đúng định dạng. Anh giải nén gói rồi chọn đúng thư mục chứa file đó.'); }
+    const page = str(k?.kenh, 100), L = (Array.isArray(k?.bai) ? k.bai : []).slice(0, 60).map((x, i) => {
+      const f = str(x?.file, 120), at = Date.parse(x?.gio), src = path.join(dir, f);
+      if (!/^[\w-]+\.(mp4|jpg|png)$/i.test(f) || !fs.existsSync(src)) throw new Error(`Bài thứ ${i + 1} thiếu file ${f || 'video'}. Anh giải nén lại cả gói.`);
+      if (!str(x.tieuDe, 150) || !Number.isFinite(at)) throw new Error(`Bài thứ ${i + 1} thiếu tiêu đề hoặc giờ đăng.`);
+      return { src, f, at, title: str(x.tieuDe, 150), caption: str(x.caption, 2000), hashtags: (Array.isArray(x.hashtags) ? x.hashtags : []).slice(0, 10).map(h => str(h, 40)) }; });
+    if (!page || !L.length) throw new Error('Gói này không có bài nào.');
+    if (tay == null) return { page, count: L.length }; // chỉ xem trước
+    const same = x => String(x || '').trim().toLowerCase() === page.toLowerCase(), slots = [...new Set(L.map(x => R.hm(x.at)))].sort();
+    let c = s.data.channels.find(c => c.platform === 'facebook' && (same(c.name) || same(c.pageName)));
+    c ||= this.addChannel({ name: page, url: R.isHttp(k.link) ? k.link : '', topic: str(k.chuDe, 300), slots, autoContent: false });
+    const out = path.join(this.videoDir, 'goi-noi-dung'); fs.mkdirSync(out, { recursive: true }); let n = 0;
+    for (const x of L) {
+      if (s.data.videos.some(v => v.channelId === c.id && v.title === x.title)) continue;
+      const photo = !/\.mp4$/i.test(x.f), file = path.join(out, `${c.id}-${x.f}`), seconds = photo ? 0 : Math.round(await video.duration(x.src)); fs.copyFileSync(x.src, file);
+      s.add('videos', { channelId: c.id, productId: '', kind: 'giatri', external: true, photo, tay: !!tay, file, seconds, title: x.title, caption: x.caption, hashtags: x.hashtags, scenes: [], link: 'khong', scheduledAt: x.at, status: tay ? 'dalich' : 'choduyet' }); n++;
+    }
+    s.save(); if (!n) throw new Error('Các bài trong gói này đã có trong app rồi.');
+    s.log(`Đã nhập ${n} bài cho ${c.name}${tay ? ', Ngân An đăng' : ', app đăng sau khi anh duyệt'}.`); return { n, page, connected: this.connected(c) };
   }
-  // Video chạy thử vẫn dựng được khi máy chưa có giọng đọc: chỉ có chữ, và báo cho anh biết.
-  speakFor(v) { if (!v.free) return this.speak; let off = false; return async (t, b) => { if (off) return null; try { return await this.speak(t, b); } catch (e) { off = true; this.store.log(`Video thử "${v.title}" không có giọng đọc: ${e.message}`, 'canhbao'); return null; } }; }
+  // Bài do Ngân An đăng: tới giờ thì chuyển sang mục cần đánh dấu, app không đăng để khỏi trùng.
+  handOver(now) {
+    const L = this.store.data.videos.filter(v => v.tay && v.status === 'dalich' && v.scheduledAt <= now); if (!L.length) return;
+    for (const v of L) this.store.update('videos', v.id, { status: 'chotay', finalCaption: R.buildCaption(v, this.store.must('channels', v.channelId), this.store.data.settings) });
+    this.notify('Tới giờ đăng', `${L[0].title}${L.length > 1 ? ` và ${L.length - 1} bài khác` : ''}. Ngân An đăng bài này, anh kiểm tra trên Page.`);
+  }
   // Dựng lần lượt từng video để không làm treo máy.
   renderVideo(id) { const p = this.renderChain.then(() => this._render(id)); this.renderChain = p.catch(() => {}); return p; }
   async _render(id) {
@@ -103,7 +117,7 @@ class Engine {
       await this.drawScenes(v, product);
       const r = await video.render({
         scenes: v.scenes, mediaDir: product?.mediaDir, workDir: path.join(this.videoDir, '.tam-' + id), outFile: v.file || path.join(product?.code && product.mediaDir ? path.join(product.mediaDir, 'final_render') : this.videoDir, id + '.mp4'),
-        speak: this.speakFor(v), textPng: this.textPng, music: s.data.settings.musicFile, onStep: (i, n) => { v.step = `${i}/${n}`; s.save(); },
+        speak: this.speak, textPng: this.textPng, music: s.data.settings.musicFile, onStep: (i, n) => { v.step = `${i}/${n}`; s.save(); },
       });
       s.update('videos', id, { file: r.file, seconds: r.seconds, aiVoice: r.hasVoice, aiImage: v.scenes.some(x => x.aiFile && !video.listMedia(product?.mediaDir).includes(x.media)), status: 'choduyet', step: '', scheduledAt: v.scheduledAt || R.nextSlot(c, s.data.videos) });
       s.log(`Đã dựng xong "${v.title}" (${r.seconds} giây).`); await this.autoApprove(v, c, product);
@@ -192,11 +206,11 @@ class Engine {
       s.log(`Đến giờ đăng "${v.title}" lên ${c.name}. Kênh này cần anh đăng tay.`, 'canhbao');
       this.notify('Đến giờ đăng video', `${c.name}: ${v.title}`); return;
     }
-    if (v.seconds < 3 || v.seconds > 90) { s.update('videos', v.id, { status: 'loi', error: `Reels cần dài 3-90 giây, video này dài ${v.seconds} giây.` }); s.log(`"${v.title}" không đăng được vì dài ${v.seconds} giây.`, 'loi'); return; }
+    if (!v.photo && (v.seconds < 3 || v.seconds > 90)) { s.update('videos', v.id, { status: 'loi', error: `Reels cần dài 3-90 giây, video này dài ${v.seconds} giây.` }); s.log(`"${v.title}" không đăng được vì dài ${v.seconds} giây.`, 'loi'); return; }
     s.update('videos', v.id, { status: 'dangdang', finalCaption: caption });
     try {
-      const r = await this.fb().publishReel(c.pageId, this.token(c), v.file, { title: v.title, description: caption, ai: v.aiVoice || v.aiImage }, id => s.update('videos', v.id, { postId: id }));
-      c.fails = 0; this.markPosted(v.id, r.url, { postId: r.id, link });
+      const r = v.photo ? await this.fb().publishPhoto(c.pageId, this.token(c), v.file, caption, id => s.update('videos', v.id, { postId: id })) : await this.fb().publishReel(c.pageId, this.token(c), v.file, { title: v.title, description: caption, ai: v.aiVoice || v.aiImage }, id => s.update('videos', v.id, { postId: id }));
+      c.fails = 0; this.markPosted(v.id, r.url, { postId: r.id, link, checked: !!v.photo });
     } catch (e) {
       s.update('videos', v.id, { status: 'loi', error: e.message + (v.postId ? ' (File đã tải lên, hãy kiểm tra Page trước khi đăng lại.)' : '') });
       s.log(`Đăng "${v.title}" thất bại: ${e.message}`, 'loi'); this.notify('Đăng video thất bại', v.title);
@@ -334,7 +348,7 @@ class Engine {
         c.stats.followers = await this.fb().followers(c.pageId, this.token(c));
         try { await this.importPosts(c, now); } catch (e) { chan(e); }
         // Bài cũ ít đổi, đọc mỗi ngày một lần. Mỗi lượt tối đa 60 bài một kênh để không vượt hạn mức gọi của Facebook; phần còn lại để lượt sau.
-        const fresh = v => now - v.publishedAt <= 7 * R.NGAY, L = s.data.videos.filter(v => v.channelId === c.id && v.postId && v.status === 'dadang' && now - v.publishedAt < 90 * R.NGAY && (force || fresh(v) || now - (v.statsAt || 0) >= 20 * R.GIO));
+        const fresh = v => now - v.publishedAt <= 7 * R.NGAY, L = s.data.videos.filter(v => v.channelId === c.id && v.postId && !v.photo && v.status === 'dadang' && now - v.publishedAt < 90 * R.NGAY && (force || fresh(v) || now - (v.statsAt || 0) >= 20 * R.GIO));
         for (const v of L.sort((a, b) => fresh(b) - fresh(a) || (a.statsAt || 0) - (b.statsAt || 0) || b.publishedAt - a.publishedAt).slice(0, 60)) {
           const n = await this.fb().views(v.postId, this.token(c)); if (n != null) this.setViews(c, v, n);
           if (ask) try { const { plays, ...m } = await this.fb().reel(v.postId, this.token(c)); if (n == null && plays != null) this.setViews(c, v, plays); v.m = { ...v.m, ...JSON.parse(JSON.stringify(m)) }; } catch (e) { chan(e); }
@@ -394,6 +408,7 @@ class Engine {
       await step('Thư mục làm việc', () => this.ws.sync());
       // Bài đã duyệt luôn được đăng đúng giờ, kể cả khi tắt Tự lái.
       await step('Đăng bài', async () => {
+        this.handOver(now);
         const { publish, reschedule } = R.duePosts(s.data, now);
         for (const v of reschedule) { const c = s.get('channels', v.channelId); s.update('videos', v.id, { scheduledAt: R.nextSlot(c, s.data.videos, now) }); s.log(`"${v.title}" trễ quá 12 giờ, đã xếp lại lịch.`, 'canhbao'); }
         for (const v of publish) await this.publish(v);

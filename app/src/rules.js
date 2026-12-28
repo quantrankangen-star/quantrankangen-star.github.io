@@ -35,7 +35,7 @@ function duePosts(state, now = Date.now()) {
   for (const c of state.channels) {
     const mine = state.videos.filter(v => v.channelId === c.id);
     const last = Math.max(0, ...mine.map(v => v.publishedAt || 0));
-    const due = mine.filter(v => v.status === 'dalich' && v.scheduledAt && v.scheduledAt <= now)
+    const due = mine.filter(v => v.status === 'dalich' && !v.tay && v.scheduledAt && v.scheduledAt <= now)
       .sort((a, b) => a.scheduledAt - b.scheduledAt);
     const fresh = due.filter(v => now - v.scheduledAt <= 12 * GIO);
     reschedule.push(...due.filter(v => now - v.scheduledAt > 12 * GIO));
@@ -100,6 +100,7 @@ function costUsd(model, u = {}) {
   return ((u.input_tokens || 0) * i + (u.cache_creation_input_tokens || 0) * i * 1.25 +
     (u.cache_read_input_tokens || 0) * cached + (u.output_tokens || 0) * o) / 1e6;
 }
+const hm = t => { const d = new Date(t); return [d.getHours(), d.getMinutes()].map(x => String(x).padStart(2, '0')).join(':'); };
 const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-module.exports = { middle, breakout, KINDS, topVideos, nextKind, weekly, isRealLink, linkEligibility, nextSlot, duePosts, buildCaption, linkComment, safeReply, isHttp, costUsd, dayKey, PRICES, PHUT, GIO, NGAY };
+module.exports = { middle, breakout, KINDS, topVideos, nextKind, weekly, isRealLink, linkEligibility, nextSlot, duePosts, buildCaption, linkComment, safeReply, isHttp, costUsd, dayKey, hm, PRICES, PHUT, GIO, NGAY };

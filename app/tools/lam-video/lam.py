@@ -1,28 +1,8 @@
-# Dựng video dọc từ cảnh quay thật (Pexels) và chữ động. Chạy trong thư mục nháp có sẵn các clip <mã>.mp4, ảnh p<mã>.jpg và font f/: python3 lam.py
+# Dựng video dọc từ cảnh quay thật (Pexels) và chữ động. Chạy trong thư mục nháp có sẵn các clip <mã>.mp4, ảnh p<mã>.jpg và font f/: python3 lam.py <noi-dung.json>
 # Cảnh: (số thứ tự, tiêu đề, câu phụ, [(nguồn, giây bắt đầu, độ dài, vị trí cắt ngang)])
 import subprocess,json,os,sys
 from concurrent.futures import ThreadPoolExecutor
-V={'1-video-30-12':[
- (0,'Đi làm về mệt,|*nhà lại bừa?*','Chỉ cần dọn *3 chỗ* này trước',[('p8454331',0,1.7),('p7513211',0,2.3)]),
- (1,'*Lối cửa* ra vào','Cất gọn giày dép, mở cửa đã thấy thoáng',[('8995265',.5,4.2)]),
- (2,'*Mặt bàn* ăn','Đồ không dùng để ăn thì về đúng chỗ của nó',[('4391504',.2,2.6,.35),('p6224257',0,2)]),
- (3,'*Mặt bếp*','Lau khô, chỉ để lại vài món dùng mỗi ngày',[('p8581039',0,2.2),('p5591852',0,2.2)]),
- (0,'Mỗi chỗ *5 phút*|Hết giờ là nghỉ','Phần còn lại để mai',[('9583764',5,4.2,.2)]),
- (0,'Nhà mẹ bừa nhất|ở *chỗ nào?*','Kể ở bình luận nhé',[('8581133',3,4)])],
-'6-video-04-01':[
- (0,'Mua về rồi *quên*|trong góc tủ?','Mẹ nào cũng từng bị phải không',[('5146954',1,2),('9032882',0,2.2)]),
- (1,'Thịt cá sống:|*hộp kín, để dưới*','Tránh nước chảy xuống đồ ăn chín',[('p9031976',0,2.4),('p5418583',0,2.2)]),
- (2,'*Ghi ngày* cất|lên từng món','Nhìn là biết món nào để lâu rồi',[('4440959',0,2.6),('9032882',5,1.8)]),
- (3,'Một khay|*“ăn trước”*','Để ngang tầm mắt, mở tủ là thấy ngay',[('p4443439',0,2.3),('p4443442',0,2.2)]),
- (4,'*Xem tủ*|rồi mới đi chợ','Khỏi mua trùng món đang có',[('4818232',3,2.3,.12),('p7677892',0,2.2)]),
- (0,'Món nào hay bị|*bỏ quên* nhất?','Các mẹ kể nghe với',[('5146954',7,4)])],
-'4-video-02-01':[
- (0,'Quần áo khô rồi,|*cứ nằm đống?*','Thử 3 bước này nha các mẹ',[('p8454330',0,1.8),('8453549',2,2.2)]),
- (1,'Mỗi người *một giỏ*','Rút đồ xuống là chia luôn, khỏi lựa lại',[('p10557078',0,2.3),('8581133',1,2.2)]),
- (2,'Đồ dễ nhăn|*treo luôn*','Sơ mi lên móc ngay, không cần gấp',[('7764682',3,2.3),('8322393',3,2)]),
- (3,'Gấp nhỏ,|*xếp đứng*','Kéo ra là thấy hết, lấy một cái không đổ cả chồng',[('9142394',4,2),('p581087',0,2.6)]),
- (0,'Bé cũng|*cất đồ được*','Giao bé tự cất giỏ của mình, mẹ nhẹ một việc',[('p10557474',0,4.4)]),
- (0,'Nhà mẹ *ai gấp*|quần áo?','Bình luận cho vui nhé',[('8051661',1,4.2)])]}
+V=json.load(open(sys.argv[1],encoding='utf8'))['video']
 def ff(*a): subprocess.run(['ffmpeg','-v','error','-y',*map(str,a)],check=True)
 os.makedirs('w',exist_ok=True); os.makedirs('out',exist_ok=True)
 json.dump({f'{k}_{i}':s[:3] for k,L in V.items() for i,s in enumerate(L)},open('w/t.json','w'),ensure_ascii=False)

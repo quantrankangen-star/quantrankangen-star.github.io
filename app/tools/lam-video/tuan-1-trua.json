@@ -1,0 +1,27 @@
+{"video":{
+"trua-30-12-video":[
+ [0, "Ăn xong nhìn|*chậu bát* là ngại?", "Rửa theo thứ tự này cho nhanh", [["4319304", 1, 4, 0.8]]],
+ [1, "Gạt bỏ|*thức ăn thừa*", "Bồn đỡ tắc, nước rửa đỡ váng mỡ", [["p7640977", 0, 3.8]]],
+ [2, "Đồ *ít dầu mỡ*|rửa trước", "Ly, chén trước. Chảo, nồi để sau cùng", [["p5237888", 0, 2], ["4319304", 12, 2.2, 0.35]]],
+ [3, "Nồi chảo|*ngâm sẵn*", "Ngâm nước ấm trong lúc rửa các món khác", [["9462917", 0.5, 4]]],
+ [4, "*Lau bồn* luôn", "Tiện tay làm luôn, mai khỏi cọ lại", [["5894544", 0.5, 4]]],
+ [0, "Nhà mẹ *ai rửa bát*|buổi tối?", "Bình luận cho vui nhé", [["p5591934", 0, 4]]]],
+"trua-02-01-video":[
+ [0, "Tan làm mới|*lo bữa tối?*", "Làm sẵn 3 việc này cho đỡ cuống", [["p5907536", 0, 2], ["p5677302", 0, 2]]],
+ [1, "*Chọn món*|từ tối hôm trước", "Khỏi đứng trước tủ lạnh nghĩ mãi", [["p8055485", 0, 3.8]]],
+ [2, "*Rửa và cắt sẵn* rau củ", "Cho vào hộp kín, cất ngăn mát", [["p5677302", 0, 2], ["p4443442", 0, 2.2]]],
+ [3, "Món *lâu chín*|nấu trước", "Trong lúc chờ thì làm món nhanh", [["5906060", 1, 4.2, 0.55]]],
+ [0, "*Cùng vào bếp*|thì nhanh hơn", "Người nấu, người dọn bàn", [["p5907547", 0, 2], ["5906060", 8, 2.2, 0.3]]],
+ [0, "Nhà mẹ tối nay|*ăn món gì?*", "Kể để các mẹ khác mượn ý tưởng", [["p8055802", 0, 4]]]],
+"trua-03-01-video":[
+ [0, "Bé *quấn chân*|lúc mẹ nấu ăn?", "Cho bé một việc nhỏ để làm cùng", [["7652495", 0, 4, 0.75]]],
+ [1, "*Nhặt rau, rửa rau*", "Bé nhỏ cũng làm được, ướt một chút không sao", [["p8055802", 0, 3.8]]],
+ [2, "*Nhào bột,*|*khuấy trứng*", "Việc bé thích nhất, mẹ đứng cạnh hướng dẫn", [["7652495", 4, 2.2, 0.6], ["p5907547", 0, 2]]],
+ [3, "*Bày bát đũa*", "Giao hẳn cho bé, ngày nào cũng làm", [["p5093995", 0, 3.8]]],
+ [0, "Dao và bếp nóng|*để người lớn làm*", "Bé luôn có mẹ ở bên cạnh", [["p5093993", 0, 3.8]]],
+ [0, "Bé nhà mẹ hay|*giúp việc gì?*", "Khoe con ở bình luận nhé", [["7652495", 6, 4, 0.6]]]]},
+"anh":[
+ ["trua-31-12-anh", "p8055485", "Ghi *thực đơn cả tuần*|trong 10 phút", ["Xem tủ lạnh còn gì", "Chọn 5 món cả nhà thích", "Để 2 bữa ăn đồ còn lại", "Chép ra giấy đi chợ một lần"], 60],
+ ["trua-01-01-anh", "p7162245", "Đầu năm, mẹ cũng cần|*10 phút cho mình*", ["Pha một ấm trà nóng", "Cất điện thoại sang một bên", "Ngồi yên, chưa cần dọn gì", "Nhà bừa một chút cũng không sao"], 22],
+ ["trua-04-01-anh", "p6430745", "Khăn tắm *hay có mùi?*|Xem lại 4 điều này", ["Dùng xong giũ ra, phơi chỗ thoáng", "Giặt sau 3 đến 4 lần dùng", "Bớt nước xả vải cho khăn thấm hơn", "Mỗi người dùng một khăn riêng"], 60],
+ ["trua-05-01-anh", "p5237888", "*Miếng rửa bát*|dùng sao cho sạch?", ["Rửa xong vắt khô, để chỗ ráo", "Đừng ngâm qua đêm trong chậu", "Lau bếp thì dùng miếng khác", "Có mùi hoặc rách thì thay luôn"], 45]]}

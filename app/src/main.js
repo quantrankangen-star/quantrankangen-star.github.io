@@ -83,7 +83,8 @@ const api = {
   renderVideo: id => engine.renderVideo(id).then(() => null),
   approve: ids => { ids.forEach(id => { const v = engine.approve(id), c = store.must('channels', v.channelId); v.hold = ''; if (!v.cloneOf) c.approved = (c.approved || 0) + 1; }); store.save(); },
   learnVoice: ({ id, text }) => engine.learnVoice(id, String(text || '').trim()),
-  addScripts: ({ channelId, text }) => { const ids = engine.addScripts(channelId, String(text || '').trim()); for (const id of ids) engine.renderVideo(id).catch(e => store.log(`Dựng video lỗi: ${e.message}`, 'loi')); return ids.length; },
+  viewPack: dir => engine.importPack(String(dir || '')),
+  importPack: ({ dir, tay }) => engine.importPack(String(dir || ''), !!tay),
   autoRun: async p => { const slots = p.slots || [], t = Number(p.trial); if (!p.topic?.trim()) throw new Error('Kênh cần có chủ đề.'); if (!slots.length || !slots.every(x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x))) throw new Error('Khung giờ có dạng 11:00, cách nhau bằng dấu phẩy.'); if (!(t >= 0 && t <= 20)) throw new Error('Số video thử từ 0 đến 20.');
     const id = engine.autoRun(p.id, { ...p, slots, trial: t }); if (!store.must('channels', id).voice) try { await engine.learnVoice(id); } catch (e) { store.log(`Chưa học được giọng viết: ${e.message}`, 'canhbao'); } engine.tick(); return id; },
   stopRun: id => engine.stopRun(id),
