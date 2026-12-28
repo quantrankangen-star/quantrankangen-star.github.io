@@ -42,17 +42,17 @@ async function render({ scenes, mediaDir, workDir, outFile, speak, textPng, musi
       const png = base + '.png'; fs.writeFileSync(png, await textPng(s, i, !media));
       const args = [], isVid = media && VID.test(media);
       if (isVid) args.push('-stream_loop', '-1', '-i', media);
-      else if (media) args.push('-loop', '1', '-framerate', String(FPS), '-i', media);
+      else if (media) args.push('-i', media); // ảnh chỉ giải nén một lần, zoompan tự nhân ra đủ khung hình
       else args.push('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=${FPS}`);
-      args.push('-loop', '1', '-framerate', String(FPS), '-i', png);
+      args.push('-i', png);
       args.push(...(voice ? ['-i', voice] : ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']));
       const cover = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1`;
       const bg = media && !isVid
-        ? `scale=${W * 1.5}:${H * 1.5}:force_original_aspect_ratio=increase,crop=${W * 1.5}:${H * 1.5},zoompan=z='${i % 2 ? '1.12-0.0006*on' : '1+0.0006*on'}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=${FPS},setsar=1`
+        ? `scale=${W * 1.5}:${H * 1.5}:force_original_aspect_ratio=increase,crop=${W * 1.5}:${H * 1.5},zoompan=z='${i % 2 ? '1.12-0.0006*on' : '1+0.0006*on'}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${60 * FPS + 30}:s=${W}x${H}:fps=${FPS},setsar=1`
         : `${cover},fps=${FPS}`;
       const seg = path.join(workDir, `seg${i}.mp4`);
       await run([...args, '-filter_complex',
-        `[0:v]${bg}[b];[1:v]format=rgba[t];[b][t]overlay=0:0,format=yuv420p[v];[2:a]aresample=48000,aformat=channel_layouts=stereo,apad[a]`,
+        `[0:v]${bg}[b];[1:v]format=rgba[t];[b][t]overlay=0:0:eof_action=repeat,format=yuv420p[v];[2:a]aresample=48000,aformat=channel_layouts=stereo,apad[a]`,
         '-map', '[v]', '-map', '[a]', '-t', dur, '-r', String(FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-g', '60',
         '-c:a', 'aac', '-b:a', '160k', '-video_track_timescale', '30000', seg]);
       segs.push(seg);

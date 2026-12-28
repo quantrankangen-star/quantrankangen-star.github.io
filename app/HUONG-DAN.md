@@ -4,7 +4,7 @@ App chạy trên Windows 10/11 (64-bit), không cần n8n hay phần mềm khác
 
 ## 1. Cài đặt
 
-1. Giải nén `TroLyKenh-1.0.0-win-x64.zip` vào một thư mục cố định, ví dụ `C:\TroLyKenh`, rồi chạy `Tro Ly Kenh.exe`. App chưa có chữ ký số nên Windows có thể cảnh báo. Chỉ bấm **Thông tin thêm > Vẫn chạy** nếu file lấy đúng từ nơi anh nhận bàn giao.
+1. Giải nén `TroLyKenh-1.4.0-win-x64.zip` vào một thư mục cố định, ví dụ `C:\TroLyKenh`, rồi chạy `Tro Ly Kenh.exe`. App chưa có chữ ký số nên Windows có thể cảnh báo. Chỉ bấm **Thông tin thêm > Vẫn chạy** nếu file lấy đúng từ nơi anh nhận bàn giao.
 2. Đóng cửa sổ thì app vẫn chạy dưới khay đồng hồ. Muốn dừng hẳn: bấm chuột phải vào biểu tượng, chọn **Thoát**.
 3. Máy phải bật và có mạng thì bài mới lên đúng giờ.
 
@@ -17,6 +17,15 @@ Vào **Cài đặt > Thư mục làm việc**, bấm **Tạo bộ khung**. App t
 - Nhớ thay link `DEMO_...`. App không bao giờ đăng link mẫu.
 - Bỏ ảnh vào `raw_images`, clip vào `raw_clips` để Claude dựng video. Video anh đã làm xong thì bỏ vào `final_render`: CSV tự đổi sang `READY_TO_POST`, rồi bấm **Soạn bộ nội dung**.
 - Bài đã đăng được ghi vào `02_published_logs`.
+
+## Chạy thử miễn phí, chưa cần khóa
+
+1. Vào **Video**, bấm **Làm video miễn phí**, rồi **Bắt đầu dựng**. App làm 3 video mẫu về nhà gọn, bếp gọn.
+2. Giọng đọc lấy từ Windows. Máy chưa có tiếng Việt thì video chỉ có chữ; cách thêm giọng nằm ở mục 4.
+3. Muốn làm video khác: nhờ Claude trong gói anh đang dùng viết kịch bản đúng định dạng, rồi dán vào ô trong cửa sổ đó.
+4. Đăng lên Facebook cũng không mất phí, chỉ cần kết nối Page ở mục 3 và bấm **Duyệt**.
+
+Khi chưa có khóa, app chưa tự viết kịch bản và chưa tự soạn trả lời bình luận.
 
 ## 2. Kết nối Claude
 

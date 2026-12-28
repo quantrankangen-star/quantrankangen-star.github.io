@@ -76,6 +76,22 @@ class Engine {
     s.log(`Đã viết kịch bản "${v.title}" cho ${c.name}.`);
     return this.renderVideo(v.id);
   }
+  // Chạy không cần khóa: kịch bản mẫu kèm app, hoặc kịch bản anh dán vào. Hình lấy từ bộ hình có sẵn, app chỉ dựng.
+  addScripts(channelId, text) {
+    const s = this.store, dir = path.join(__dirname, 'trial'), arts = new Set(fs.readdirSync(path.join(dir, 'art')).map(f => f.slice(0, -4)));
+    let L; try { L = JSON.parse(text ? text.replace(/^[^[{]*/, '').replace(/[^\]}]*$/, '') : fs.readFileSync(path.join(dir, 'kich-ban.json'), 'utf8')); } catch { throw new Error('Kịch bản dán vào không đúng định dạng. Anh chép lại nguyên cả đoạn.'); }
+    L = (Array.isArray(L) ? L : [L]).slice(0, 10); const str = (x, n) => String(x ?? '').trim().slice(0, n);
+    L = L.map((v, i) => { const scenes = (Array.isArray(v?.scenes) ? v.scenes : []).slice(0, 12).map(x => ({ voice: str(x?.voice, 400), text: str(x?.text, 80), art: arts.has(x?.art) ? x.art : '', media: '', imagePrompt: '' })).filter(x => x.voice || x.text);
+      if (!str(v?.title, 150) || !scenes.length) throw new Error(`Kịch bản thứ ${i + 1} thiếu tiêu đề hoặc thiếu cảnh.`);
+      return { title: str(v.title, 150), caption: str(v.caption, 2000), hashtags: (Array.isArray(v.hashtags) ? v.hashtags : []).slice(0, 10).map(x => str(x, 40)), scenes }; });
+    const c = channelId ? s.must('channels', channelId) : this.addChannel({ name: 'Nhà Gọn (chạy thử)', topic: 'Mẹo nhà gọn, bếp nhanh cho người mẹ bận rộn', slots: ['19:30'], autoContent: false });
+    L = L.filter(v => !s.data.videos.some(o => o.channelId === c.id && o.title === v.title)); if (!L.length) throw new Error('Kênh này đã có các video này rồi.');
+    const out = path.join(this.videoDir, 'hinh-mau'); fs.mkdirSync(out, { recursive: true });
+    return L.map(v => { for (const x of v.scenes) if (x.art) { x.aiFile = path.join(out, x.art + '.jpg'); fs.writeFileSync(x.aiFile, fs.readFileSync(path.join(dir, 'art', x.art + '.jpg'))); } // ffmpeg không đọc được file nằm trong gói app
+      return s.add('videos', { channelId: c.id, productId: '', kind: 'giatri', free: true, ...v, status: 'nhap' }).id; });
+  }
+  // Video chạy thử vẫn dựng được khi máy chưa có giọng đọc: chỉ có chữ, và báo cho anh biết.
+  speakFor(v) { if (!v.free) return this.speak; let off = false; return async (t, b) => { if (off) return null; try { return await this.speak(t, b); } catch (e) { off = true; this.store.log(`Video thử "${v.title}" không có giọng đọc: ${e.message}`, 'canhbao'); return null; } }; }
   // Dựng lần lượt từng video để không làm treo máy.
   renderVideo(id) { const p = this.renderChain.then(() => this._render(id)); this.renderChain = p.catch(() => {}); return p; }
   async _render(id) {
@@ -87,7 +103,7 @@ class Engine {
       await this.drawScenes(v, product);
       const r = await video.render({
         scenes: v.scenes, mediaDir: product?.mediaDir, workDir: path.join(this.videoDir, '.tam-' + id), outFile: v.file || path.join(product?.code && product.mediaDir ? path.join(product.mediaDir, 'final_render') : this.videoDir, id + '.mp4'),
-        speak: this.speak, textPng: this.textPng, music: s.data.settings.musicFile, onStep: (i, n) => { v.step = `${i}/${n}`; s.save(); },
+        speak: this.speakFor(v), textPng: this.textPng, music: s.data.settings.musicFile, onStep: (i, n) => { v.step = `${i}/${n}`; s.save(); },
       });
       s.update('videos', id, { file: r.file, seconds: r.seconds, aiVoice: r.hasVoice, aiImage: v.scenes.some(x => x.aiFile && !video.listMedia(product?.mediaDir).includes(x.media)), status: 'choduyet', step: '', scheduledAt: v.scheduledAt || R.nextSlot(c, s.data.videos) });
       s.log(`Đã dựng xong "${v.title}" (${r.seconds} giây).`); await this.autoApprove(v, c, product);

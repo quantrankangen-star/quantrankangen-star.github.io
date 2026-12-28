@@ -132,6 +132,7 @@ const ok = m => console.log('ĐẠT  ' + m);
       await js(`document.querySelector('[data-act=repDays][data-id="7"]').click()`); await wait(() => js(`document.querySelector('[data-act=repDays][data-id="7"]').className.includes('p')`), 5000); }
     if (t === 'home') { assert.ok(await js(`!!document.querySelector('[data-act=followUp]')`)); await js(`document.querySelector('[data-act=followUp]').click()`); await wait(() => js(`document.querySelector('#dlg').open`), 3000); assert.match(await js(`document.querySelector('#dlg [name=note]').value`), /phần tiếp theo/); await js(`document.querySelector('#dlg').close()`); }
     if (t === 'videos') assert.ok(await wait(() => js(`document.querySelector('#main video')?.videoWidth`), 8000) === 1080);
+    if (t === 'videos') { await js(`document.querySelector('[data-act=freeVideo]').click()`); await new Promise(r => setTimeout(r, 200)); if (shots) fs.writeFileSync(path.join(shots, 'mien-phi.png'), (await win.webContents.capturePage()).toPNG()); await js(`document.querySelector('#dlg').close()`); }
     if (t === 'comments') assert.equal(await js(`document.querySelectorAll('#main b b').length`), 0);
     if (shots) fs.writeFileSync(path.join(shots, t + '.png'), (await win.webContents.capturePage()).toPNG());
   }
