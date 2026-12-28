@@ -1,6 +1,6 @@
 # Dựng video dọc từ cảnh quay thật (Pexels) và chữ động. Chạy trong thư mục nháp có sẵn các clip <mã>.mp4, ảnh p<mã>.jpg và font f/: python3 lam.py
 # Cảnh: (số thứ tự, tiêu đề, câu phụ, [(nguồn, giây bắt đầu, độ dài, vị trí cắt ngang)])
-import subprocess,json,os,sys,numpy as np,wave
+import subprocess,json,os,sys
 from concurrent.futures import ThreadPoolExecutor
 V={'1-video-30-12':[
  (0,'Đi làm về mệt,|*nhà lại bừa?*','Chỉ cần dọn *3 chỗ* này trước',[('p8454331',0,1.7),('p7513211',0,2.3)]),
@@ -43,32 +43,12 @@ def scene(a):
   fc+=''.join(f'[s{j}]' for j in range(m))+f"concat=n={m}:v=1[v];[{m}:v]format=rgba,fade=in:st=0.05:d=0.25:alpha=1[h];[{m+1}:v]format=rgba,fade=in:st=0.5:d=0.3:alpha=1[u];"
   fc+="[v][h]overlay=0:'if(lt(t,0.4),70*pow(1-t/0.4,3),0)'[y];[y][u]overlay=0:'if(lt(t,0.5),40,if(lt(t,0.85),40*pow(1-(t-0.5)/0.35,3),0))',format=yuv420p[z]"
   ff(*inp,'-filter_complex',fc,'-map','[z]','-t',T,'-c:v','libx264','-preset','veryfast','-crf',19,'-threads',2,b+'.mp4'); return T
-def music(T,f,seed):
-  sr=44100;x=np.zeros(int((T+2)*sr));beat=60/92;ch=[[60,64,67,71],[57,60,64,67],[53,57,60,64],[55,59,62,65]];r=np.random.default_rng(seed)
-  def note(m,t,d,g,soft=False):
-    n=int(d*sr);p=int(t*sr);n=min(n,len(x)-p)
-    if n<=0:return
-    q=np.arange(n)/sr;w=440*2**((m-69)/12)*2*np.pi
-    if soft: y=(np.sin(w*q)+.3*np.sin(2*w*q))*np.minimum(1,q/.5)*np.minimum(1,(n/sr-q)/.5)
-    else: y=np.sin(w*q)*np.exp(-3.2*q)+.35*np.sin(2*w*q)*np.exp(-6*q)+.12*np.sin(4*w*q)*np.exp(-12*q); y*=np.minimum(1,q/.004)
-    x[p:p+n]+=g*y
-  b=0
-  while b*beat<T:
-    c=ch[(b//4+seed)%4]
-    if b%4==0:
-      for m in c: note(m-12,b*beat,4*beat+.3,.05,True)
-      note(c[0]-24,b*beat,2.2,.22)
-    if b%4==2: note(c[0]-24,b*beat,1.4,.15)
-    for h in (0,.5):
-      if r.random()<.8: note(c[r.integers(4)]+12,(b+h)*beat,1.6,.13)
-    b+=1
-  e=int(.23*sr);x[e:]+=.25*x[:-e].copy();x=x[:int(T*sr)];q=int(1.2*sr);x[-q:]*=np.linspace(1,0,q);x=x/abs(x).max()*.6
-  w=wave.open(f,'wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(sr);w.writeframes((x*32767).astype('<i2').tobytes());w.close()
+def music(T,f,k): subprocess.run([sys.executable,os.path.join(os.path.dirname(os.path.abspath(__file__)),'nhac.py'),str(T),f,str(k%3)],check=True)
 J=[(k,i,s) for k,L in V.items() for i,s in enumerate(L)]
 with ThreadPoolExecutor(3) as p: R=list(p.map(scene,J))
 for z,(k,L) in enumerate(V.items()):
   T=sum(t for t,j in zip(R,J) if j[0]==k); music(T,f'w/{k}.wav',z)
   open(f'w/{k}.txt','w').write(''.join(f"file '{k}_{i}.mp4'\n" for i in range(len(L))))
-  ff('-f','concat','-i',f'w/{k}.txt','-i',f'w/{k}.wav','-map','0:v','-map','1:a','-c:v','copy','-af','loudnorm=I=-18:TP=-2','-ar',48000,'-ac',2,'-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',f'out/{k}.mp4'); print(k,round(T,1),'s',os.path.getsize(f'out/{k}.mp4')//1024,'KB')
+  ff('-f','concat','-i',f'w/{k}.txt','-i',f'w/{k}.wav','-map','0:v','-map','1:a','-c:v','copy','-ar',48000,'-ac',2,'-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',f'out/{k}.mp4'); print(k,round(T,1),'s',os.path.getsize(f'out/{k}.mp4')//1024,'KB')
   ff('-i',f'out/{k}.mp4','-vf',f'fps=9/{T},scale=240:-1,tile=9x1','-frames:v',1,f'w/{k}_s.png')
 ff(*sum([['-i',f'w/{k}_s.png'] for k in V],[]),'-filter_complex','vstack=3','sheet2.png')
