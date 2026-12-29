@@ -1,5 +1,5 @@
 # Dựng video dọc từ cảnh quay thật (Pexels) và chữ động. Chạy trong thư mục nháp có sẵn các clip <mã>.mp4, ảnh p<mã>.jpg và font f/: python3 lam.py <noi-dung.json>
-# Cảnh: (số thứ tự, tiêu đề, câu phụ, [(nguồn, giây bắt đầu, độ dài, vị trí cắt ngang)])
+# Cảnh: (số thứ tự hoặc nhãn như "Phần 1/3", tiêu đề, câu phụ, [(nguồn, giây bắt đầu, độ dài, vị trí cắt ngang)])
 import subprocess,json,os,sys
 from concurrent.futures import ThreadPoolExecutor
 V=json.load(open(sys.argv[1],encoding='utf8'))['video']
@@ -31,4 +31,4 @@ for z,(k,L) in enumerate(V.items()):
   open(f'w/{k}.txt','w').write(''.join(f"file '{k}_{i}.mp4'\n" for i in range(len(L))))
   ff('-f','concat','-i',f'w/{k}.txt','-i',f'w/{k}.wav','-map','0:v','-map','1:a','-c:v','copy','-ar',48000,'-ac',2,'-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',f'out/{k}.mp4'); print(k,round(T,1),'s',os.path.getsize(f'out/{k}.mp4')//1024,'KB')
   ff('-i',f'out/{k}.mp4','-vf',f'fps=9/{T},scale=240:-1,tile=9x1','-frames:v',1,f'w/{k}_s.png')
-ff(*sum([['-i',f'w/{k}_s.png'] for k in V],[]),'-filter_complex','vstack=3','sheet2.png')
+if len(V)>1: ff(*sum([['-i',f'w/{k}_s.png'] for k in V],[]),'-filter_complex',f'vstack={len(V)}','sheet2.png')
