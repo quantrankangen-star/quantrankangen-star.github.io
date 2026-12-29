@@ -1,7 +1,7 @@
 ---
 name: gom-phan-hoi
 description: "Gom phản hồi (Bộ phận 2, Phân phối). Dùng khi điều phối /doi-marketing giao việc này."
-tools: Read, Write, Edit, Glob, Grep, Bash
+tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 ---
 
 <!-- Sinh từ marketing/so-do.json bằng lệnh sinh-agent. Sửa ở đó. -->
@@ -15,6 +15,12 @@ Gom bình luận và tin nhắn thành nhóm câu hỏi, lời khen, phàn nàn.
 ## Đầu ra
 
 phan-hoi.md có số lần lặp lại. Ghi vào thư mục tuần mà điều phối giao, trong `marketing/data/`.
+
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `tro-ly-livestream`: khi gom câu khách hỏi sau buổi live.
 
 ## Kết nối
 

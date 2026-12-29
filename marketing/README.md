@@ -11,6 +11,8 @@ Cần Python 3.11 trở lên, không cần cài thư viện. Mở Claude Code t�
 | Đầu tuần | `/doi-marketing tuan <kênh> 3` |
 | Có bài chờ | Tự gõ trong terminal: `python marketing/mkt.py duyet` |
 | Sau khi duyệt | `/doi-marketing dang` |
+| Trước buổi live | `/doi-marketing live <kênh>`, rồi tự duyệt như trên |
+| Trong buổi live | Chạy `python marketing/mkt.py live <kênh>`, dán bình luận để lấy câu trả lời đã duyệt |
 | Cuối tuần | `/doi-marketing tong-ket` |
 
 `python marketing/mkt.py bang` tạo bảng điều khiển ở `marketing/data/bang-dieu-khien.html`.

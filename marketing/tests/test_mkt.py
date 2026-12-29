@@ -93,6 +93,40 @@ class Test(unittest.TestCase):
         self.chay("them", self.file(noi_dung="khác"), "--id", 1)
         self.assertIn("Đã chuyển 0 bài", self.chay("xuat"))
 
+    @unittest.skipIf(os.name == "nt", "cần pty")
+    def test_live_chi_dung_cau_da_duyet(self):
+        def cau(tu, dap, duyet=True):
+            i = self.chay("them", self.file(loai="cau-live", tra_loi_cho=tu, noi_dung=dap, lich_dang="")).split()[-1]
+            self.chay("nop", i)
+            if duyet:
+                self.duyet()
+        cau("giá áo khoác | ao khoac bao nhieu", "Áo khoác 299k")
+        cau("giá áo len", "Áo len 199k")
+        cau("ship bao lâu", "Giao 2-4 ngày")
+        cau("điều kiện freeship", "Đơn từ 300k")
+        cau("size 50kg", "Size M", duyet=False)
+
+        def hoi(h):
+            return self.chay("live", "thu-cung", "--hoi", h)
+        self.assertIn("299k", hoi("Áo khoác bn vậy shop"))
+        self.assertIn("199k", hoi("gia ao len the nao a"))
+        self.assertIn("2-4 ngày", hoi("bao lâu thì ship tới Huế"))
+        self.assertIn("300k", hoi("điều kiện freeship là gì"))
+        self.assertIn("CHỌN", hoi("giá áo khoác với áo len"))
+        self.assertIn("chưa có câu", hoi("size nào cho 50kg, gọi 0912 345 678"))
+        self.assertIn("nhạy cảm", hoi("giá áo khoác mà bán hàng giả à"))
+        self.assertIn("299k", hoi("bán hàng giá áo khoác sao"))
+        chua = (self.d / "data" / "live-chua-co.txt").read_text(encoding="utf-8")
+        self.assertIn("50kg", chua)
+        self.assertNotIn("0912", chua)
+        r = subprocess.run([sys.executable, MKT, "live", "thu-cung"], env=self.env, input="giá áo len\nship bao lâu\n",
+                           capture_output=True, encoding="utf-8")
+        self.assertEqual(r.stdout.count("TRẢ LỜI"), 2, r.stdout + r.stderr)
+        self.assertIn("Đã chuyển 0 bài", self.chay("xuat"))
+        self.assertNotIn("mkt.py xuat", self.chay("bao-cao"))
+        self.chay("live", "thu-cung", "--ngay", 0, ok=False)
+        self.chay("live", "kenh-khac", "--hoi", "ship bao lâu", ok=False)
+
     def test_nop_chan_loi(self):
         for k, chu in [(dict(nhac="chua-ro"), "bản quyền"), (dict(link_affiliate="https://x"), "cong_bo"), (dict(media=["mat.mp4"]), "media"),
                        (dict(nen_tang=["myspace"]), "nền tảng"), (dict(lich_dang="mai"), "lich_dang"), (dict(loai="tra-loi-binh-luan"), "tra_loi_cho")]:

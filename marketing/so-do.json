@@ -222,11 +222,17 @@
       {
        "id": "tra-loi-binh-luan",
        "ten": "Trả lời bình luận",
-       "viec": "Soạn trả lời đúng giọng kênh cho bình luận được cung cấp. Mọi câu trả lời đều qua bàn duyệt. Bình luận giận dữ thì tạo cảnh báo và không soạn vội.",
-       "dau_ra": "file bài loại tra-loi-binh-luan, có tra_loi_cho",
+       "viec": "Soạn trả lời đúng giọng kênh cho bình luận được cung cấp. Mọi câu trả lời đều qua bàn duyệt. Bình luận giận dữ thì tạo cảnh báo và không soạn vội. Trước livestream thì soạn bộ câu trả lời để duyệt sẵn.",
+       "dau_ra": "file bài loại tra-loi-binh-luan hoặc cau-live, có tra_loi_cho",
        "can_noi": "n8n đọc bình luận",
        "skill": "web-fanpage-growth-master",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "tro-ly-livestream",
+         "khi": "chuẩn bị hoặc hỗ trợ buổi livestream"
+        }
+       ]
       },
       {
        "id": "tra-loi-tin-nhan",
@@ -259,7 +265,13 @@
        "dau_ra": "phan-hoi.md có số lần lặp lại",
        "can_noi": "File xuất bình luận hoặc n8n",
        "skill": null,
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "tro-ly-livestream",
+         "khi": "gom câu khách hỏi sau buổi live"
+        }
+       ]
       }
      ]
     },

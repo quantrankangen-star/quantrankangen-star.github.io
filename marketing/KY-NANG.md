@@ -12,6 +12,16 @@ Nằm trong `.claude/skills/`. Mở Claude Code tại thư mục gốc của rep
 
 HyperFrames đi theo bộ 6 skill: `hyperframes`, `hyperframes-cli`, `hyperframes-registry` (chuyển cảnh, chữ động có sẵn), `media-use` (nhạc, âm thanh, tách nền), `style-sampling` (làm theo phong cách có sẵn), `reverse-any-video` (dựng lại video bạn có quyền dùng). `grill-me` gọi sang `grilling`.
 
+## Trả lời khách khi livestream
+
+Skill `tro-ly-livestream`, do Trả lời bình luận và Gom phản hồi dùng. Dùng được cho TikTok, Facebook, YouTube vì bạn dán bình luận vào.
+
+1. Trước live: `/doi-marketing live <kênh>` soạn bộ câu hỏi đáp, bạn duyệt.
+2. Trong live: `python marketing/mkt.py live <kênh>`, dán bình luận, nhận ngay câu đã duyệt. Câu lạ, khiếu nại hoặc hỏi sức khoẻ thì báo MC.
+3. Sau live: đội gom câu chưa có đáp án để soạn cho buổi sau.
+
+Công cụ chỉ gợi ý câu, chưa tự lấy bình luận hay tự gửi lên nền tảng. Câu duyệt quá 7 ngày phải duyệt lại.
+
 ## Skill marketing
 
 Các agent tự nạp khi cần. Bạn cũng gọi thẳng được bằng `/<tên skill>`.

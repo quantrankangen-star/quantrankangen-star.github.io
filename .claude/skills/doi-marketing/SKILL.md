@@ -39,6 +39,10 @@ Chỉ gọi agent mà vòng này cần. Đừng chạy cả 35 agent một lư�
 
 Giao `dang-da-kenh`. Khi người dùng hoặc n8n trả link thật thì ghi `da-dang`.
 
+## /doi-marketing live [kênh]
+
+Nạp skill `tro-ly-livestream`. Hỏi người dùng thông tin sản phẩm, rồi giao `tra-loi-binh-luan` soạn bộ câu `cau-live`. Dừng ở cổng duyệt. Sau buổi live giao `gom-phan-hoi`.
+
 ## /doi-marketing tong-ket
 
 1. `phan-tich-bai-dang` nhập CSV; thêm `dem-khach-tung-bai`, `theo-doi-doanh-thu` nếu có báo cáo affiliate.
