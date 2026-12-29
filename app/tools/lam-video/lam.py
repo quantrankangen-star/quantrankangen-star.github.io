@@ -1,8 +1,16 @@
 # Dựng video dọc từ cảnh quay thật (Pexels) và chữ động. Chạy trong thư mục nháp có sẵn các clip <mã>.mp4, ảnh p<mã>.jpg và font f/: python3 lam.py <noi-dung.json>
 # Cảnh: (số thứ tự hoặc nhãn như "Phần 1/3", tiêu đề, câu phụ, [(nguồn, giây bắt đầu, độ dài, vị trí cắt ngang)])
-import subprocess,json,os,sys
+# Có giọng đọc: thêm thư mục giọng (<tên video>_<cảnh, từ 1>.wav), cảnh dài theo giọng, cảnh cuối giữ thêm 1 giây; độ dài đoạn cuối mỗi cảnh ghi 0 = phần còn lại.
+import subprocess,json,os,sys,wave
 from concurrent.futures import ThreadPoolExecutor
 V=json.load(open(sys.argv[1],encoding='utf8'))['video']
+G=sys.argv[2] if len(sys.argv)>2 else None
+def dai(f):
+  with wave.open(f) as w: return w.getnframes()/w.getframerate()
+if G:
+  for k,L in V.items():
+    for i,s in enumerate(L):
+      t=round((dai(f'{G}/{k}_{i+1}.wav')+(1 if i==len(L)-1 else 0))*30)/30; s[3][-1][2]=round(t-sum(x[2] for x in s[3][:-1]),4); assert s[3][-1][2]>.8,(k,i,s[3])
 def ff(*a): subprocess.run(['ffmpeg','-v','error','-y',*map(str,a)],check=True)
 os.makedirs('w',exist_ok=True); os.makedirs('out',exist_ok=True)
 json.dump({f'{k}_{i}':s[:3] for k,L in V.items() for i,s in enumerate(L)},open('w/t.json','w'),ensure_ascii=False)
@@ -28,7 +36,11 @@ J=[(k,i,s) for k,L in V.items() for i,s in enumerate(L)]
 with ThreadPoolExecutor(3) as p: R=list(p.map(scene,J))
 for z,(k,L) in enumerate(V.items()):
   T=sum(t for t,j in zip(R,J) if j[0]==k); music(T,f'w/{k}.wav',z)
+  if G:
+    n=len(L); D=[t for t,j in zip(R,J) if j[0]==k]
+    fc=''.join(f'[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{t:.4f}[a{i}];' for i,t in enumerate(D))+''.join(f'[a{i}]' for i in range(n))+f'concat=n={n}:v=0:a=1,loudnorm=I=-16:TP=-2:LRA=7,aresample=48000,asplit[g][s];[{n}:a]volume=-5dB[m];[m][s]sidechaincompress=threshold=0.03:ratio=5:attack=40:release=500[d];[g][d]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[o]'
+    ff(*sum([['-i',f'{G}/{k}_{i+1}.wav'] for i in range(n)],[]),'-i',f'w/{k}.wav','-filter_complex',fc,'-map','[o]','-t',T,f'w/{k}_g.wav'); os.replace(f'w/{k}_g.wav',f'w/{k}.wav')
   open(f'w/{k}.txt','w').write(''.join(f"file '{k}_{i}.mp4'\n" for i in range(len(L))))
-  ff('-f','concat','-i',f'w/{k}.txt','-i',f'w/{k}.wav','-map','0:v','-map','1:a','-c:v','copy','-ar',48000,'-ac',2,'-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',f'out/{k}.mp4'); print(k,round(T,1),'s',os.path.getsize(f'out/{k}.mp4')//1024,'KB')
+  ff('-f','concat','-i',f'w/{k}.txt','-i',f'w/{k}.wav','-map','0:v','-map','1:a','-c:v','copy','-ar',48000,'-ac',2,'-c:a','aac','-b:a','160k','-af','apad','-t',T,'-movflags','+faststart',f'out/{k}.mp4'); print(k,round(T,1),'s',os.path.getsize(f'out/{k}.mp4')//1024,'KB')
   ff('-i',f'out/{k}.mp4','-vf',f'fps=9/{T},scale=240:-1,tile=9x1','-frames:v',1,f'w/{k}_s.png')
 if len(V)>1: ff(*sum([['-i',f'w/{k}_s.png'] for k in V],[]),'-filter_complex',f'vstack={len(V)}','sheet2.png')
