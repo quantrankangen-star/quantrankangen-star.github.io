@@ -18,6 +18,14 @@ khan-gia.md: chân dung, 10 câu hỏi thật và từ ngữ họ dùng. Ghi và
 
 Nếu có skill `phong-chien-luoc` thì nạp trước khi làm; không có thì vẫn làm theo mô tả trên.
 
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `agent-browser`: khi đọc trang công khai mà WebFetch không lấy được (trang phải chạy JavaScript, phải cuộn).
+
+Chỉ đọc trang công khai. Không đăng nhập, đăng bài, bình luận, nhắn tin, gửi form hay mua hàng. Chưa có lệnh thì dùng `npx -y agent-browser`.
+
 ## Luật chung
 
 - Mọi thứ gửi ra ngoài đi qua kho bài: `mau`, `them`, `nop` của `python marketing/mkt.py`. Chỉ người thật được duyệt; không chạy `duyet`, không sửa cơ sở dữ liệu.

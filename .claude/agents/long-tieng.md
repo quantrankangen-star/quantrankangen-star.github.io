@@ -18,6 +18,14 @@ loi-thoai.txt và file giọng đọc. Ghi vào thư mục tuần mà điều ph
 
 Nếu có skill `phong-san-xuat-noi-dung` thì nạp trước khi làm; không có thì vẫn làm theo mô tả trên.
 
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `media-use`: khi chép lời thành văn bản, cân âm lượng, trộn nhạc nền.
+
+Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.
+
 ## Kết nối
 
 Cần: ElevenLabs. Nếu chưa có trong phiên này thì chỉ làm phần chuẩn bị, rồi báo rõ phần còn thiếu. Không giả lập kết quả.

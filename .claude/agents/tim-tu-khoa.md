@@ -1,7 +1,7 @@
 ---
 name: tim-tu-khoa
 description: "Tìm từ khoá (Bộ phận 1, Nghiên cứu & Viết content). Dùng khi điều phối /doi-marketing giao việc này."
-tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch
+tools: Read, Write, Edit, Glob, Grep, Bash, Skill, WebSearch, WebFetch
 ---
 
 <!-- Sinh từ marketing/so-do.json bằng lệnh sinh-agent. Sửa ở đó. -->
@@ -15,6 +15,14 @@ Lập danh sách từ khoá cho YouTube, TikTok và Google theo ý định tìm 
 ## Đầu ra
 
 tu-khoa.md: từ khoá, ý định, nền tảng, ý tưởng bài. Ghi vào thư mục tuần mà điều phối giao, trong `marketing/data/`.
+
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `agent-browser`: khi xem gợi ý tìm kiếm công khai trên YouTube, Google.
+
+Chỉ đọc trang công khai. Không đăng nhập, đăng bài, bình luận, nhắn tin, gửi form hay mua hàng. Chưa có lệnh thì dùng `npx -y agent-browser`.
 
 ## Luật chung
 

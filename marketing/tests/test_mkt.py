@@ -148,6 +148,20 @@ class Test(unittest.TestCase):
         self.assertEqual(len(set(ids)), 35)
         self.assertEqual({f.stem for f in (GOC / ".claude" / "agents").glob("*.md")}, set(ids))
 
+    def test_skill_duoc_giao_co_trong_repo(self):
+        so_do = json.loads((GOC / "marketing" / "so-do.json").read_text(encoding="utf-8"))
+        ten = set(so_do["dieu_phoi"]["skill"]) | set(so_do["luat_skill"])
+        for b in so_do["bo_phan"]:
+            for n in b["nhom"]:
+                for a in n["agent"]:
+                    them = {s["ten"] for s in a.get("skill_them", [])}
+                    ten |= them
+                    md = (GOC / ".claude" / "agents" / f"{a['id']}.md").read_text(encoding="utf-8")
+                    for t in them:
+                        self.assertIn(f"- `{t}`: khi", md)
+        for t in ten:
+            self.assertTrue((GOC / ".claude" / "skills" / t / "SKILL.md").is_file(), t)
+
 
 if __name__ == "__main__":
     unittest.main()
