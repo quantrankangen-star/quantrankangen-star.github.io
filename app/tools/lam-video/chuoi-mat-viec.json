@@ -1,0 +1,285 @@
+{
+ "video": {
+  "anh-mat-viec-phan-1": [
+   [
+    "Phần 1/3",
+    "“Anh *mất việc* rồi”",
+    "Chiều hôm ấy,|anh về nhà và nói vậy",
+    [
+     [
+      "p8055835",
+      0,
+      0,
+      0.66
+     ]
+    ]
+   ],
+   [
+    0,
+    "Hai khoản lương|giờ *còn một*",
+    "Nhà ba người,|lâu nay sống nhờ cả hai",
+    [
+     [
+      "8051377",
+      0,
+      0,
+      0.5
+     ]
+    ]
+   ],
+   [
+    0,
+    "Mỗi tháng|*thiếu 7 triệu*",
+    "Chi 17 triệu, lương chị 10 triệu",
+    [
+     [
+      "p8055485",
+      0,
+      0,
+      0.15
+     ]
+    ]
+   ],
+   [
+    0,
+    "May có|*quỹ dự phòng*",
+    "60 triệu, để dành riêng|cho những lúc thế này",
+    [
+     [
+      "p8055075",
+      0,
+      0,
+      0.5
+     ]
+    ]
+   ],
+   [
+    0,
+    "Trụ được|*8 tháng rưỡi*",
+    "Lấy 60 chia 7",
+    [
+     [
+      "p8055486",
+      0,
+      0,
+      0.63
+     ]
+    ]
+   ],
+   [
+    "Xem tiếp phần 2",
+    "Nhà này nên|*cắt gì trước?*",
+    "Bình luận đoán thử,|phần 2 có đáp án",
+    [
+     [
+      "p8054837",
+      0,
+      3.2,
+      0.95
+     ],
+     [
+      "p8055847",
+      0,
+      0,
+      0.55
+     ]
+    ]
+   ]
+  ],
+  "anh-mat-viec-phan-2": [
+   [
+    "Phần 2/3",
+    "Anh mất việc,|*cả nhà ngồi tính*",
+    "Quỹ có 60 triệu,|mỗi tháng thiếu 7 triệu",
+    [
+     [
+      "p8055473",
+      0,
+      0,
+      0.34
+     ]
+    ]
+   ],
+   [
+    0,
+    "Bớt *mua online,*|*ăn ngoài*",
+    "Khoản nào hoãn được thì hoãn",
+    [
+     [
+      "p8055650",
+      0,
+      1.6,
+      0.35
+     ],
+     [
+      "p8055164",
+      0,
+      0,
+      0.5
+     ]
+    ]
+   ],
+   [
+    0,
+    "Giữ *bữa cơm,*|*thuốc, tiền học*",
+    "Đây là những khoản|cả nhà thật sự cần",
+    [
+     [
+      "8051337",
+      2,
+      1.6
+     ],
+     [
+      "p8054844",
+      0,
+      0,
+      0.5
+     ]
+    ]
+   ],
+   [
+    0,
+    "Trụ được|*tròn 1 năm*",
+    "Bớt 2 triệu, chỉ còn thiếu 5 triệu.|60 chia 5 là 12 tháng",
+    [
+     [
+      "p8055485",
+      0,
+      2.4,
+      0.15
+     ],
+     [
+      "p8055486",
+      0,
+      0,
+      0.63
+     ]
+    ]
+   ],
+   [
+    0,
+    "Không có quỹ,|*phải đi vay*",
+    "Nên để dành từ lúc còn đi làm",
+    [
+     [
+      "p8055835",
+      0,
+      2.4,
+      0.66
+     ],
+     [
+      "p8055847",
+      0,
+      0,
+      0.55
+     ]
+    ]
+   ],
+   [
+    "Xem tiếp phần 3",
+    "Còn *một khoản*|anh quên hỏi",
+    "Các mẹ đoán là khoản gì?|Phần 3 có đáp án",
+    [
+     [
+      "8051377",
+      4,
+      2.6,
+      0.5
+     ],
+     [
+      "p8054837",
+      0,
+      0,
+      0.95
+     ]
+    ]
+   ]
+  ],
+  "anh-mat-viec-phan-3": [
+   [
+    "Phần 3/3",
+    "Khoản *dễ quên*|khi mất việc",
+    "Đó là trợ cấp thất nghiệp",
+    [
+     [
+      "p8054837",
+      0,
+      0,
+      0.95
+     ]
+    ]
+   ],
+   [
+    0,
+    "Từng đóng *BHTN?*",
+    "Bảo hiểm thất nghiệp: hỏi ngay|xem mình có đủ điều kiện không",
+    [
+     [
+      "p8055466",
+      0,
+      0,
+      0.26
+     ]
+    ]
+   ],
+   [
+    0,
+    "Nộp hồ sơ|trong *3 tháng*",
+    "Tính từ ngày chấm dứt|hợp đồng lao động",
+    [
+     [
+      "p8055486",
+      0,
+      0,
+      0.63
+     ]
+    ]
+   ],
+   [
+    0,
+    "Hỏi *Trung tâm*|*Dịch vụ việc làm*",
+    "Quy định có thể đổi,|nên hỏi trước khi nộp",
+    [
+     [
+      "p8055835",
+      0,
+      0,
+      0.66
+     ]
+    ]
+   ],
+   [
+    0,
+    "Bình tĩnh|*tìm việc mới*",
+    "Nhờ có quỹ dự phòng đỡ lưng",
+    [
+     [
+      "p8054788",
+      0,
+      0,
+      0.9
+     ]
+    ]
+   ],
+   [
+    "Tập sau bàn tiếp",
+    "Lương *vừa đủ tiêu,*|để dành sao?",
+    "Các mẹ kể ở bình luận nhé",
+    [
+     [
+      "p8054779",
+      0,
+      3,
+      0.5
+     ],
+     [
+      "8051337",
+      5,
+      0
+     ]
+    ]
+   ]
+  ]
+ },
+ "anh": []
+}

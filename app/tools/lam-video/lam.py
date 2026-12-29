@@ -22,7 +22,7 @@ def scene(a):
     x=s[3] if len(s)>3 else .5; N=round(s[2]*30)
     if s[0][0]=='p':
       inp+=['-i',s[0]+'.jpg']; z=f"1+0.0011*on" if (i+j)%2==0 else f"1.13-0.0011*on"
-      fc+=f"[{j}:v]scale=2160:3840:force_original_aspect_ratio=increase:flags=lanczos,crop=2160:3840,zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={N}:s=1080x1920:fps=30"
+      fc+=f"[{j}:v]scale=2160:3840:force_original_aspect_ratio=increase:flags=lanczos,crop=2160:3840:(iw-2160)*{x}:(ih-3840)/2,zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={N}:s=1080x1920:fps=30"
     else:
       inp+=['-ss',s[1],'-t',s[2]+.3,'-i',s[0]+'.mp4']; fc+=f"[{j}:v]fps=30,scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920:(iw-1080)*{x}:(ih-1920)/2,tpad=stop_mode=clone:stop_duration=1"
     fc+=f",trim=end_frame={N},setpts=PTS-STARTPTS,setsar=1,eq=contrast=1.04:saturation=1.08:brightness=0.015,format=yuv420p[s{j}];"
