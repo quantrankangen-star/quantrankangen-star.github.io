@@ -23,8 +23,10 @@ Nếu có skill `phong-san-xuat-noi-dung` thì nạp trước khi làm; không c
 Chỉ nạp skill mà việc đang làm cần:
 
 - `hyperframes`: khi chuyển bài viết thành video ngắn hoặc đổi khổ hình.
+- `social`: khi viết lại bài cho nền tảng khác.
 
 Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.
+Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.
 
 ## Luật chung
 

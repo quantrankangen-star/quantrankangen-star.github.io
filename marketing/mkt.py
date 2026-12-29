@@ -12,6 +12,7 @@ import re
 import sqlite3
 import statistics
 import sys
+import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -19,6 +20,14 @@ GOC = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("MKT_DATA", GOC / "data"))
 NEN_TANG = {"tiktok", "youtube", "facebook", "instagram", "email", "messenger", "zalo", "telegram"}
 TRA_LOI = {"tra-loi-binh-luan", "tra-loi-tin-nhan"}
+CAU_LIVE = "cau-live"  # câu trả lời soạn sẵn cho livestream, không bao giờ xuất cho n8n
+# Gặp các câu này thì người thật trả lời. Giữ dấu ở chữ dễ nhầm: "giả" khác "giá"
+CAN_NGUOI = [
+    r"lừa|lua dao", r"\b(hàng|đồ|sản phẩm) (giả|nhái|fake)\b", r"hoàn tiền|hoan tien", r"khiếu nại|khieu nai", r"bồi thường",
+    r"dị ứng|di ung", r"bệnh|thuốc|mang thai|có bầu|co bau|cho con bú", r"gặp (người|nhân viên|chủ)|gap (nguoi|nhan vien|chu)",
+    r"công an|cong an|đi kiện|kiện shop|bóc phốt", r"hỏng|bị lỗi|bi loi|giao sai|chưa nhận được|chua nhan duoc",
+]
+VIET_TAT = {"bn": "bao nhieu", "bnhieu": "bao nhieu", "nhiu": "nhieu", "ko": "khong", "hok": "khong", "sz": "size", "sp": "san pham"}
 NHAC = {"khong-dung", "co-quyen", "mien-phi"}
 LOAI_CANH_BAO = {
     "gap-nguoi-that": "Khách muốn gặp người thật",
@@ -115,7 +124,7 @@ def kiem_tra(bai):
     if la:
         loi.append(f"nền tảng không hỗ trợ: {', '.join(sorted(la))}")
     loi += [f"không thấy file media: {f}" for f in bai["media"] if not Path(f).is_file()]
-    if bai["loai"] in TRA_LOI:
+    if bai["loai"] in TRA_LOI | {CAU_LIVE}:
         if not bai["tra_loi_cho"].strip():
             loi.append("câu trả lời phải có tra_loi_cho")
     else:
@@ -200,7 +209,7 @@ def l_duyet(db, a):
             print(f"\nBài {i}: {e}. Bỏ qua")
             continue
         loi, rui_ro = kiem_tra(bai)
-        print(f"\n=== Bài {i} | {bai['kenh']} | {', '.join(bai['nen_tang'])} | {bai['lich_dang'] or 'gửi ngay'}")
+        print(f"\n=== Bài {i} | {bai['kenh']} | {', '.join(bai['nen_tang'])} | {'dùng khi live' if bai['loai'] == CAU_LIVE else bai['lich_dang'] or 'gửi ngay'}")
         if bai["tra_loi_cho"]:
             print(f"Trả lời cho: {bai['tra_loi_cho']}")
         print(f"{bai['tieu_de']}\n{bai['noi_dung']}")
@@ -233,6 +242,8 @@ def l_xuat(db, a):
     n = 0
     for r in db.execute("select * from bai where trang_thai='da-duyet' order by id").fetchall():
         bai = json.loads(r["noi_dung"])
+        if bai["loai"] == CAU_LIVE:
+            continue
         try:
             ma = ma_noi_dung(bai)
         except Loi as e:
@@ -251,6 +262,69 @@ def l_xuat(db, a):
         n += 1
         print(f"Bài {r['id']} -> {dich}")
     print(f"Đã chuyển {n} bài vào hộp gửi")
+
+
+def tach_tu(chu):
+    """Tập từ không dấu, đã mở các chữ viết tắt hay gặp."""
+    chu = unicodedata.normalize("NFD", chu.lower().replace("đ", "d"))
+    chu = "".join(c for c in chu if not unicodedata.combining(c))
+    return {t for w in re.findall(r"\w+", chu) for t in VIET_TAT.get(w, w).split()}
+
+
+def tim_cau(ds, hoi):
+    """Các câu có cụm từ khớp trọn trong bình luận, chỉ giữ mức khớp dài nhất."""
+    tu = tach_tu(hoi)
+    diem = {}
+    for bai in ds:
+        dai = [len(c) for x in bai["tra_loi_cho"].split("|") if (c := tach_tu(x)) and c <= tu]
+        if dai:
+            diem[bai["noi_dung"]] = max(dai + [diem.get(bai["noi_dung"], 0)])
+    return [k for k, v in diem.items() if v == max(diem.values())]
+
+
+def l_live(db, a):
+    tu_luc = (datetime.now() - timedelta(days=a.ngay)).isoformat()
+    ds, cu = [], 0
+    for r in db.execute("select * from bai where trang_thai='da-duyet' order by id"):
+        bai = json.loads(r["noi_dung"])
+        if bai["loai"] != CAU_LIVE or bai["kenh"] != a.kenh or ma_noi_dung(bai) != r["ma_duyet"]:
+            continue
+        if r["duyet_luc"] < tu_luc:
+            cu += 1
+        else:
+            ds.append(bai)
+    if cu:
+        print(f"Bỏ {cu} câu duyệt quá {a.ngay} ngày, giá có thể đã đổi")
+    if not ds:
+        raise Loi(f"Kênh {a.kenh} chưa có câu live nào còn hạn duyệt")
+
+    def tra_loi(hoi):
+        hoi = unicodedata.normalize("NFC", hoi.strip())
+        if not hoi:
+            return
+        if any(re.search(p, hoi, re.I) for p in CAN_NGUOI):
+            print("MC: câu nhạy cảm, người thật trả lời", flush=True)
+            return
+        kq = tim_cau(ds, hoi)
+        if len(kq) == 1:
+            print(f"TRẢ LỜI: {kq[0]}", flush=True)
+        elif kq:
+            print("CHỌN:\n" + "\n".join(f"  {i}. {k}" for i, k in enumerate(kq, 1)), flush=True)
+        else:
+            print("MC: chưa có câu duyệt sẵn", flush=True)
+            # Khách hay để lại số điện thoại trong bình luận, không lưu lại
+            with open(DATA / "live-chua-co.txt", "a", encoding="utf-8") as fp:
+                fp.write(re.sub(r"\+?\d(?:[ .-]?\d){7,}", "[số đã ẩn]", hoi) + "\n")
+
+    if a.hoi:
+        tra_loi(a.hoi)
+        return
+    print(f"Sẵn sàng với {len(ds)} câu. Dán từng bình luận rồi Enter, Ctrl+C để dừng.", flush=True)
+    try:
+        for dong in sys.stdin:
+            tra_loi(dong)
+    except KeyboardInterrupt:
+        print()
 
 
 def l_da_dang(db, a):
@@ -362,7 +436,9 @@ def l_canh_bao(db, a):
 
 
 def tong_quan(db):
-    dem = {r[0]: r[1] for r in db.execute("select trang_thai,count(*) from bai group by 1")}
+    # Câu live đã duyệt nằm chờ là đúng, không tính vào việc phải xuất
+    dem = {r[0]: r[1] for r in db.execute("""select trang_thai,count(*) from bai
+        where not (trang_thai='da-duyet' and json_extract(noi_dung,'$.loai')=?) group by 1""", (CAU_LIVE,))}
     kq = ket_qua(db, 7)
     return dict(dem=dem, kq=kq, tong={c: sum(r[c] for r in kq) for c in COT},
                 cho=[(r["id"], json.loads(r["noi_dung"])) for r in db.execute("select * from bai where trang_thai='cho-duyet' order by id")],
@@ -452,7 +528,7 @@ def l_sinh_agent(db, a):
 
 
 def main(argv=None):
-    for s in (sys.stdout, sys.stderr):
+    for s in (sys.stdin, sys.stdout, sys.stderr):
         s.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="Lõi đội marketing một người")
     sp = p.add_subparsers(dest="lenh", required=True)
@@ -468,6 +544,10 @@ def main(argv=None):
     lenh("nop", l_nop, "kiểm tra và đưa bài vào chờ duyệt").add_argument("id", type=int)
     lenh("duyet", l_duyet, "NGƯỜI duyệt bài").add_argument("id", type=int, nargs="?")
     lenh("xuat", l_xuat, "đưa bài đã duyệt vào hộp gửi cho n8n")
+    q = lenh("live", l_live, "gợi ý câu trả lời đã duyệt cho bình luận livestream")
+    q.add_argument("kenh")
+    q.add_argument("--hoi", help="thử một câu; bỏ trống thì đọc từng dòng")
+    q.add_argument("--ngay", type=int, default=7, help="chỉ dùng câu duyệt trong số ngày này")
     q = lenh("da-dang", l_da_dang, "ghi link bài đã đăng")
     q.add_argument("id", type=int)
     q.add_argument("url")

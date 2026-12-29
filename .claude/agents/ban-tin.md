@@ -18,6 +18,14 @@ email loại ban-tin. Ghi vào thư mục tuần mà điều phối giao, trong 
 
 Nếu có skill `phong-marketing` thì nạp trước khi làm; không có thì vẫn làm theo mô tả trên.
 
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `emails`: khi viết tiêu đề và bố cục bản tin.
+
+Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.
+
 ## Kết nối
 
 Cần: Dịch vụ email. Nếu chưa có trong phiên này thì chỉ làm phần chuẩn bị, rồi báo rõ phần còn thiếu. Không giả lập kết quả.

@@ -12,6 +12,36 @@ Nằm trong `.claude/skills/`. Mở Claude Code tại thư mục gốc của rep
 
 HyperFrames đi theo bộ 6 skill: `hyperframes`, `hyperframes-cli`, `hyperframes-registry` (chuyển cảnh, chữ động có sẵn), `media-use` (nhạc, âm thanh, tách nền), `style-sampling` (làm theo phong cách có sẵn), `reverse-any-video` (dựng lại video bạn có quyền dùng). `grill-me` gọi sang `grilling`.
 
+## Trả lời khách khi livestream
+
+Skill `tro-ly-livestream`, do Trả lời bình luận và Gom phản hồi dùng. Dùng được cho TikTok, Facebook, YouTube vì bạn dán bình luận vào.
+
+1. Trước live: `/doi-marketing live <kênh>` soạn bộ câu hỏi đáp, bạn duyệt.
+2. Trong live: `python marketing/mkt.py live <kênh>`, dán bình luận, nhận ngay câu đã duyệt. Câu lạ, khiếu nại hoặc hỏi sức khoẻ thì báo MC.
+3. Sau live: đội gom câu chưa có đáp án để soạn cho buổi sau.
+
+Công cụ chỉ gợi ý câu, chưa tự lấy bình luận hay tự gửi lên nền tảng. Câu duyệt quá 7 ngày phải duyệt lại.
+
+## Skill marketing
+
+Các agent tự nạp khi cần. Bạn cũng gọi thẳng được bằng `/<tên skill>`.
+
+| Skill | Dùng để | Bộ phận nhận |
+|---|---|---|
+| product-marketing | Lập hồ sơ kênh: khán giả, giọng, điều cấm nói | Điều phối, qua `/doi-marketing ho-so <kênh>` |
+| social | Hook, kịch bản video ngắn, carousel | Viết bài đăng, Tái chế nội dung |
+| content-strategy | Cụm chủ đề, xếp ưu tiên bài | Tìm từ khoá, Lên lịch đăng, Viết bài SEO |
+| customer-research | Tìm nỗi đau và cách nói thật của khán giả | Nghiên cứu khán giả |
+| competitor-profiling | Hồ sơ kênh đối thủ | Dò xu hướng |
+| emails | Tiêu đề, bản tin, chuỗi email | Viết email, Bản tin, Chuỗi email, Gọi khách cũ |
+| lead-magnets | Quà tặng đổi email | Quà tặng đổi email |
+| seo-audit | Lỗi SEO, tụt hạng | Viết bài SEO, Theo dõi thứ hạng, Cập nhật trang |
+| cro | Lý do trang hoặc form không ra đơn | Cập nhật trang, Form thu khách |
+| attribution | Bài nào, kênh nào thật sự ra hoa hồng | Đếm khách từng bài, Theo dõi doanh thu |
+| ab-testing | Kết quả thử nghiệm có đáng tin không | Phân tích bài đăng, Phân tích email, Nạp lại vòng lặp |
+
+Bộ này viết cho thị trường Mỹ. Luật dùng cho kênh Việt Nam nằm ở `luat_skill` trong `so-do.json`.
+
 ## Chạy trên máy của bạn
 
 - HyperFrames cần Node.js 22.19 trở lên và FFmpeg.
@@ -32,6 +62,7 @@ HyperFrames đi theo bộ 6 skill: `hyperframes`, `hyperframes-cli`, `hyperframe
 | grill-me, grilling | github.com/mattpocock/skills | 558baad | MIT |
 | bộ HyperFrames | github.com/heygen-com/hyperframes | 6d65e6a | Apache-2.0 |
 | agent-browser | github.com/vercel-labs/agent-browser | e461e8e | Apache-2.0 |
+| 11 skill marketing | github.com/coreyhaines31/marketingskills | 47035bb | MIT |
 | find-skills | github.com/vercel-labs/skills | d39719a | MIT |
 
 Skill được chép nguyên bản để cả đội dùng cùng một phiên bản; muốn cập nhật thì chép lại từ nguồn.
