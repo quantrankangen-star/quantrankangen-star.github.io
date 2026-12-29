@@ -25,6 +25,9 @@ CAU_LIVE = "cau-live"  # câu trả lời soạn sẵn cho livestream, không ba
 CAN_NGUOI = [
     r"lừa|lua dao", r"\b(hàng|đồ|sản phẩm) (giả|nhái|fake)\b", r"hoàn tiền|hoan tien", r"khiếu nại|khieu nai", r"bồi thường",
     r"dị ứng|di ung", r"bệnh|thuốc|mang thai|có bầu|co bau|cho con bú", r"gặp (người|nhân viên|chủ)|gap (nguoi|nhan vien|chu)",
+    r"tiểu đường|tieu duong|tháo đường|thao duong|đường huyết|duong huyet",
+    r"ăn kiêng|\ban kieng|(giảm|tăng) cân\b|\b(giam|tang) can\b|béo phì|beo phi",
+    r"\b(em|cho|trẻ) bé\b|\b(em|cho) be\b|\bbé (ăn|uống|dùng|mấy|\d)|\btrẻ (em|nhỏ|con)\b|\btre (em|nho|con)\b|sơ sinh|so sinh",
     r"công an|cong an|đi kiện|kiện shop|bóc phốt", r"hỏng|bị lỗi|bi loi|giao sai|chưa nhận được|chua nhan duoc",
 ]
 VIET_TAT = {"bn": "bao nhieu", "bnhieu": "bao nhieu", "nhiu": "nhieu", "ko": "khong", "hok": "khong", "sz": "size", "sp": "san pham"}
