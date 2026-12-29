@@ -104,6 +104,7 @@ class Test(unittest.TestCase):
         cau("giá áo len", "Áo len 199k")
         cau("ship bao lâu", "Giao 2-4 ngày")
         cau("điều kiện freeship", "Đơn từ 300k")
+        cau("dùng làm gì", "Pha trà, nấu chè")
         cau("size 50kg", "Size M", duyet=False)
 
         def hoi(h):
@@ -116,6 +117,13 @@ class Test(unittest.TestCase):
         self.assertIn("chưa có câu", hoi("size nào cho 50kg, gọi 0912 345 678"))
         self.assertIn("nhạy cảm", hoi("giá áo khoác mà bán hàng giả à"))
         self.assertIn("299k", hoi("bán hàng giá áo khoác sao"))
+        for h in ("tiểu đường dùng làm gì", "tieu duong dung lam gi", "ăn kiêng dùng làm gì", "giam can dung lam gi",
+                  "cho bé dùng làm gì", "em be dung lam gi", "bé 2 tuổi dùng làm gì"):
+            with self.subTest(h):
+                self.assertIn("nhạy cảm", hoi(h))
+        for h in ("đường này dùng làm gì", "cho bên mình hỏi dùng làm gì", "giảm giá còn cân ký dùng làm gì"):
+            with self.subTest(h):
+                self.assertIn("Pha trà", hoi(h))
         chua = (self.d / "data" / "live-chua-co.txt").read_text(encoding="utf-8")
         self.assertIn("50kg", chua)
         self.assertNotIn("0912", chua)
