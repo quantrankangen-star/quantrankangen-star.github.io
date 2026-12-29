@@ -7,6 +7,7 @@ Cần Python 3.11 trở lên, không cần cài thư viện. Mở Claude Code t�
 | Khi nào | Làm gì |
 |---|---|
 | Mỗi sáng | `/doi-marketing sang` |
+| Lần đầu với mỗi kênh | `/doi-marketing ho-so <kênh>` |
 | Đầu tuần | `/doi-marketing tuan <kênh> 3` |
 | Có bài chờ | Tự gõ trong terminal: `python marketing/mkt.py duyet` |
 | Sau khi duyệt | `/doi-marketing dang` |

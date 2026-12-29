@@ -4,7 +4,8 @@
   "viec": "Giao việc, nối đầu ra giữa các bộ phận, dừng ở cổng Duyệt",
   "skill": [
    "grilling",
-   "find-skills"
+   "find-skills",
+   "product-marketing"
   ]
  },
  "bo_phan": [
@@ -27,6 +28,10 @@
         {
          "ten": "agent-browser",
          "khi": "đọc trang công khai mà WebFetch không lấy được (trang phải chạy JavaScript, phải cuộn)"
+        },
+        {
+         "ten": "competitor-profiling",
+         "khi": "lập hồ sơ kênh đối thủ, tách điều thấy được với điều suy ra"
         }
        ]
       },
@@ -42,6 +47,10 @@
         {
          "ten": "agent-browser",
          "khi": "đọc trang công khai mà WebFetch không lấy được (trang phải chạy JavaScript, phải cuộn)"
+        },
+        {
+         "ten": "customer-research",
+         "khi": "khai thác bình luận, đánh giá, diễn đàn thành nỗi đau và cách nói thật"
         }
        ]
       },
@@ -57,6 +66,10 @@
         {
          "ten": "agent-browser",
          "khi": "xem gợi ý tìm kiếm công khai trên YouTube, Google"
+        },
+        {
+         "ten": "content-strategy",
+         "khi": "gom từ khoá thành cụm chủ đề và xếp ưu tiên"
         }
        ]
       },
@@ -67,7 +80,13 @@
        "dau_ra": "mỗi bài một file bai-XX.json theo mẫu của mkt.py",
        "can_noi": null,
        "skill": "phong-san-xuat-noi-dung",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "social",
+         "khi": "viết hook, kịch bản video ngắn, carousel; kiểm tra giới hạn từng nền tảng"
+        }
+       ]
       },
       {
        "id": "viet-email",
@@ -76,7 +95,13 @@
        "dau_ra": "email-XX.json, loại email, nền tảng email",
        "can_noi": null,
        "skill": "phong-marketing",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "emails",
+         "khi": "viết tiêu đề và nội dung từng email"
+        }
+       ]
       }
      ]
     }
@@ -172,7 +197,13 @@
        "dau_ra": "trường lich_dang trong từng file bài",
        "can_noi": null,
        "skill": "phong-marketing",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "content-strategy",
+         "khi": "cân tỷ lệ các nhóm chủ đề trong lịch"
+        }
+       ]
       }
      ]
     },
@@ -242,7 +273,13 @@
        "dau_ra": "email loại ban-tin",
        "can_noi": "Dịch vụ email",
        "skill": "phong-marketing",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "emails",
+         "khi": "viết tiêu đề và bố cục bản tin"
+        }
+       ]
       },
       {
        "id": "chuoi-email",
@@ -251,7 +288,13 @@
        "dau_ra": "chuoi-email.md và các file email",
        "can_noi": "Dịch vụ email",
        "skill": "phong-marketing",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "emails",
+         "khi": "thiết kế chuỗi chào mừng, nuôi dưỡng"
+        }
+       ]
       },
       {
        "id": "qua-tang-doi-email",
@@ -265,6 +308,10 @@
         {
          "ten": "frontend-design",
          "khi": "trình bày checklist hoặc trang quà tặng"
+        },
+        {
+         "ten": "lead-magnets",
+         "khi": "chọn loại quà và cách gắn quà với bài"
         }
        ]
       },
@@ -284,7 +331,13 @@
        "dau_ra": "email loại goi-khach-cu",
        "can_noi": "Dịch vụ email",
        "skill": "phong-marketing",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "emails",
+         "khi": "viết email mời quay lại"
+        }
+       ]
       }
      ]
     }
@@ -354,7 +407,17 @@
        "dau_ra": "bai-seo-XX.md",
        "can_noi": null,
        "skill": "web-fanpage-growth-master",
-       "web": true
+       "web": true,
+       "skill_them": [
+        {
+         "ten": "seo-audit",
+         "khi": "kiểm tra tiêu đề, cấu trúc và ý định tìm kiếm của bài"
+        },
+        {
+         "ten": "content-strategy",
+         "khi": "bài phải có điều mới so với các bài đang đứng đầu"
+        }
+       ]
       },
       {
        "id": "theo-doi-thu-hang",
@@ -363,7 +426,13 @@
        "dau_ra": "thu-hang.md",
        "can_noi": "Google Search Console",
        "skill": null,
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "seo-audit",
+         "khi": "tìm nguyên nhân tụt hạng hoặc trang không được lập chỉ mục"
+        }
+       ]
       },
       {
        "id": "cap-nhat-trang",
@@ -381,6 +450,14 @@
         {
          "ten": "agent-browser",
          "khi": "mở trang xem thử trên khổ điện thoại và máy tính"
+        },
+        {
+         "ten": "cro",
+         "khi": "tìm lý do trang không ra click hoặc đơn"
+        },
+        {
+         "ten": "seo-audit",
+         "khi": "kiểm tra SEO kỹ thuật của trang"
         }
        ]
       },
@@ -396,6 +473,10 @@
         {
          "ten": "hyperframes",
          "khi": "chuyển bài viết thành video ngắn hoặc đổi khổ hình"
+        },
+        {
+         "ten": "social",
+         "khi": "viết lại bài cho nền tảng khác"
         }
        ]
       },
@@ -411,6 +492,10 @@
         {
          "ten": "frontend-design",
          "khi": "thiết kế giao diện form"
+        },
+        {
+         "ten": "cro",
+         "khi": "chọn trường cần giữ, cần bỏ"
         }
        ]
       }
@@ -426,7 +511,13 @@
        "dau_ra": "phan-tich.md",
        "can_noi": "File số liệu CSV từ các nền tảng",
        "skill": null,
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "ab-testing",
+         "khi": "xét chênh lệch giữa các bài có đáng tin không"
+        }
+       ]
       },
       {
        "id": "dem-khach-tung-bai",
@@ -435,7 +526,13 @@
        "dau_ra": "khach-tung-bai.csv",
        "can_noi": "Báo cáo affiliate có sub-id",
        "skill": null,
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "attribution",
+         "khi": "số của nền tảng và của báo cáo affiliate lệch nhau"
+        }
+       ]
       },
       {
        "id": "theo-doi-doanh-thu",
@@ -444,7 +541,13 @@
        "dau_ra": "thu-chi.md",
        "can_noi": "Báo cáo affiliate và sao kê",
        "skill": "phong-tai-chinh-ke-toan",
-       "web": true
+       "web": true,
+       "skill_them": [
+        {
+         "ten": "attribution",
+         "khi": "xét kênh nào thật sự tạo ra hoa hồng"
+        }
+       ]
       },
       {
        "id": "phan-tich-email",
@@ -453,7 +556,13 @@
        "dau_ra": "phan-tich-email.md",
        "can_noi": "Dịch vụ email",
        "skill": null,
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "ab-testing",
+         "khi": "so hai phiên bản email"
+        }
+       ]
       },
       {
        "id": "nap-lai-vong-lap",
@@ -462,7 +571,13 @@
        "dau_ra": "dinh-huong-moi-nhat.md, đầu vào của Bộ phận 1 tuần sau",
        "can_noi": null,
        "skill": null,
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "ab-testing",
+         "khi": "viết giả thuyết và điều kiện dừng cho thử nghiệm tuần sau"
+        }
+       ]
       }
      ]
     }
@@ -476,6 +591,17 @@
   "hyperframes-registry": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
   "media-use": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
   "style-sampling": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
-  "reverse-any-video": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết."
+  "reverse-any-video": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
+  "ab-testing": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "attribution": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "competitor-profiling": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "content-strategy": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "cro": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "customer-research": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "emails": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "lead-magnets": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "product-marketing": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "seo-audit": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh.",
+  "social": "Các skill marketing này viết cho phần mềm và thị trường Mỹ, nên khi dùng cho kênh Việt Nam: (1) đọc hồ sơ kênh ở `marketing/data/ho-so-kenh/<kênh>.md` thay cho `.agents/product-marketing.md`; chưa có thì báo điều phối, không tự bịa; (2) số chuẩn trong skill chỉ để tham khảo, không ghi như số liệu của kênh; (3) skill trái với phần Việc hoặc Luật chung thì theo file này; (4) không đăng ký hay cài công cụ skill gợi ý; (5) viết tiếng Việt tự nhiên, không dịch nguyên mẫu câu tiếng Anh."
  }
 }

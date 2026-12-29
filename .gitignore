@@ -1,5 +1,6 @@
 # Du lieu kinh doanh: repo nay cong khai, khong bao gio commit
 marketing/data/
+.agents/
 __pycache__/
 *.pyc
 .env
