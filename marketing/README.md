@@ -37,8 +37,12 @@ CSV là số **cộng dồn** của từng bài tính tới ngày đó, tiền l
 
 Đặt mã bài vào sub-id của link affiliate để biết bài nào ra đơn. `vong-lap` so trong từng kênh và chỉ chọn kiểu thắng khi có ít nhất 2 kiểu, mỗi kiểu 3 bài, và đã có đơn.
 
+## Skill
+
+Danh sách skill, bộ phận nào dùng và cách gọi: [KY-NANG.md](KY-NANG.md).
+
 ## Sửa agent
 
-Sửa `so-do.json` rồi chạy `python marketing/mkt.py sinh-agent`. Kiểm tra: `python marketing/tests/test_mkt.py`.
+Sửa `so-do.json` (skill của từng agent ở `skill_them`) rồi chạy `python marketing/mkt.py sinh-agent`. Kiểm tra: `python marketing/tests/test_mkt.py`.
 
 `marketing/data/` không vào git vì repo này công khai. Hãy tự sao lưu thư mục đó.

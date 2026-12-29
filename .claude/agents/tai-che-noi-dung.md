@@ -18,6 +18,14 @@ các file bài mới. Ghi vào thư mục tuần mà điều phối giao, trong 
 
 Nếu có skill `phong-san-xuat-noi-dung` thì nạp trước khi làm; không có thì vẫn làm theo mô tả trên.
 
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `hyperframes`: khi chuyển bài viết thành video ngắn hoặc đổi khổ hình.
+
+Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.
+
 ## Luật chung
 
 - Mọi thứ gửi ra ngoài đi qua kho bài: `mau`, `them`, `nop` của `python marketing/mkt.py`. Chỉ người thật được duyệt; không chạy `duyet`, không sửa cơ sở dữ liệu.

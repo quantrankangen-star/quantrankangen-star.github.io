@@ -1,7 +1,7 @@
 ---
 name: theo-doi-thuong-hieu
 description: "Theo dõi thương hiệu (Bộ phận 2, Phân phối). Dùng khi điều phối /doi-marketing giao việc này."
-tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch
+tools: Read, Write, Edit, Glob, Grep, Bash, Skill, WebSearch, WebFetch
 ---
 
 <!-- Sinh từ marketing/so-do.json bằng lệnh sinh-agent. Sửa ở đó. -->
@@ -15,6 +15,14 @@ Tìm các lần tên kênh được nhắc tới công khai. Ghi link, ngày và
 ## Đầu ra
 
 nhac-ten.md. Ghi vào thư mục tuần mà điều phối giao, trong `marketing/data/`.
+
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `agent-browser`: khi đọc trang công khai mà WebFetch không lấy được (trang phải chạy JavaScript, phải cuộn).
+
+Chỉ đọc trang công khai. Không đăng nhập, đăng bài, bình luận, nhắn tin, gửi form hay mua hàng. Chưa có lệnh thì dùng `npx -y agent-browser`.
 
 ## Luật chung
 

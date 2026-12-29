@@ -420,14 +420,23 @@ def l_sinh_agent(db, a):
     thu_muc = GOC.parent / ".claude" / "agents"
     thu_muc.mkdir(parents=True, exist_ok=True)
     n = 0
-    for bp, nhom, ag in moi_agent(doc_so_do()):
-        cong_cu = ["Read", "Write", "Edit", "Glob", "Grep", "Bash"] + (["Skill"] if ag["skill"] else []) + (["WebSearch", "WebFetch"] if ag["web"] else [])
+    so_do = doc_so_do()
+    for bp, nhom, ag in moi_agent(so_do):
+        them = ag.get("skill_them", [])
+        cong_cu = ["Read", "Write", "Edit", "Glob", "Grep", "Bash"] + (["Skill"] if ag["skill"] or them else []) + (["WebSearch", "WebFetch"] if ag["web"] else [])
         d = ["---", f"name: {ag['id']}", f"description: \"{ag['ten']} ({bp['ten']}, {nhom['ten']}). Dùng khi điều phối /doi-marketing giao việc này.\"",
              f"tools: {', '.join(cong_cu)}", "---", "", "<!-- Sinh từ marketing/so-do.json bằng lệnh sinh-agent. Sửa ở đó. -->", "",
              f"Bạn là agent **{ag['ten']}** trong đội marketing affiliate một người.", "", "## Việc", "", ag["viec"], "",
              "## Đầu ra", "", f"{ag['dau_ra']}. Ghi vào thư mục tuần mà điều phối giao, trong `marketing/data/`."]
         if ag["skill"]:
             d += ["", f"Nếu có skill `{ag['skill']}` thì nạp trước khi làm; không có thì vẫn làm theo mô tả trên."]
+        if them:
+            d += ["", "## Skill có sẵn trong repo", "", "Chỉ nạp skill mà việc đang làm cần:", ""]
+            d += [f"- `{s['ten']}`: khi {s['khi']}." for s in them]
+            # Nhiều skill dùng chung một luật thì chỉ ghi một lần
+            luat = dict.fromkeys(so_do["luat_skill"][s["ten"]] for s in them if s["ten"] in so_do["luat_skill"])
+            if luat:
+                d += ["", *luat]
         if ag["can_noi"]:
             d += ["", "## Kết nối", "", f"Cần: {ag['can_noi']}. Nếu chưa có trong phiên này thì chỉ làm phần chuẩn bị, rồi báo rõ phần còn thiếu. Không giả lập kết quả."]
         d += ["", "## Luật chung", "",

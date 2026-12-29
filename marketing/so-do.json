@@ -1,7 +1,11 @@
 {
  "dieu_phoi": {
   "ten": "Claude Code",
-  "viec": "Giao việc, nối đầu ra giữa các bộ phận, dừng ở cổng Duyệt"
+  "viec": "Giao việc, nối đầu ra giữa các bộ phận, dừng ở cổng Duyệt",
+  "skill": [
+   "grilling",
+   "find-skills"
+  ]
  },
  "bo_phan": [
   {
@@ -18,7 +22,13 @@
        "dau_ra": "xu-huong.md: 5-10 chủ đề, mỗi chủ đề có nguồn, ngày, nhóm (ngắn hạn, trung hạn, evergreen) và lý do hợp với kênh",
        "can_noi": null,
        "skill": "phong-chien-luoc",
-       "web": true
+       "web": true,
+       "skill_them": [
+        {
+         "ten": "agent-browser",
+         "khi": "đọc trang công khai mà WebFetch không lấy được (trang phải chạy JavaScript, phải cuộn)"
+        }
+       ]
       },
       {
        "id": "nghien-cuu-khan-gia",
@@ -27,7 +37,13 @@
        "dau_ra": "khan-gia.md: chân dung, 10 câu hỏi thật và từ ngữ họ dùng",
        "can_noi": null,
        "skill": "phong-chien-luoc",
-       "web": true
+       "web": true,
+       "skill_them": [
+        {
+         "ten": "agent-browser",
+         "khi": "đọc trang công khai mà WebFetch không lấy được (trang phải chạy JavaScript, phải cuộn)"
+        }
+       ]
       },
       {
        "id": "tim-tu-khoa",
@@ -36,7 +52,13 @@
        "dau_ra": "tu-khoa.md: từ khoá, ý định, nền tảng, ý tưởng bài",
        "can_noi": null,
        "skill": null,
-       "web": true
+       "web": true,
+       "skill_them": [
+        {
+         "ten": "agent-browser",
+         "khi": "xem gợi ý tìm kiếm công khai trên YouTube, Google"
+        }
+       ]
       },
       {
        "id": "viet-bai-dang",
@@ -74,16 +96,44 @@
        "dau_ra": "prompt-anh.md và ảnh 01.png, 02.png... khi đã nối công cụ tạo ảnh",
        "can_noi": "Công cụ tạo ảnh (Gemini hoặc Higgsfield)",
        "skill": "phong-san-xuat-noi-dung",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "frontend-design",
+         "khi": "thiết kế thumbnail, ảnh bìa, ảnh chữ bằng HTML rồi chụp ra PNG"
+        }
+       ]
       },
       {
        "id": "dung-video",
        "ten": "Dựng video",
-       "viec": "Lập bảng dựng khớp lời thoại, 4-6 giây mỗi cảnh, phụ đề trong vùng an toàn. Chạy youtube-factory hoặc FFmpeg nếu máy đang mở có sẵn.",
+       "viec": "Lập bảng dựng khớp lời thoại, 4-6 giây mỗi cảnh, phụ đề trong vùng an toàn. Dựng bằng HyperFrames; chạy youtube-factory hoặc FFmpeg khi hợp hơn và máy đang mở có sẵn.",
        "dau_ra": "bang-dung.md và file MP4 1080x1920",
-       "can_noi": "youtube-factory hoặc CapCut trên máy của bạn",
+       "can_noi": "Node.js 22.19 trở lên và FFmpeg cho HyperFrames; hoặc youtube-factory, CapCut trên máy của bạn",
        "skill": "phong-san-xuat-noi-dung",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "hyperframes",
+         "khi": "dựng video bằng HTML và render MP4: motion graphic, chữ động, phụ đề, biểu đồ"
+        },
+        {
+         "ten": "hyperframes-registry",
+         "khi": "cần chuyển cảnh, chữ động, phụ đề có sẵn"
+        },
+        {
+         "ten": "media-use",
+         "khi": "cần nhạc, hiệu ứng âm thanh, tách nền, chỉnh màu"
+        },
+        {
+         "ten": "style-sampling",
+         "khi": "làm tập mới theo một phong cách giải thích có sẵn"
+        },
+        {
+         "ten": "reverse-any-video",
+         "khi": "dựng lại một video mà chủ kênh có quyền dùng"
+        }
+       ]
       },
       {
        "id": "long-tieng",
@@ -92,7 +142,13 @@
        "dau_ra": "loi-thoai.txt và file giọng đọc",
        "can_noi": "ElevenLabs",
        "skill": "phong-san-xuat-noi-dung",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "media-use",
+         "khi": "chép lời thành văn bản, cân âm lượng, trộn nhạc nền"
+        }
+       ]
       },
       {
        "id": "ban-duyet",
@@ -101,7 +157,13 @@
        "dau_ra": "phieu-qc.md và bài ở trạng thái chờ duyệt",
        "can_noi": null,
        "skill": "phong-van-hanh-qc",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "hyperframes-cli",
+         "khi": "bài có dự án HyperFrames: chạy check và snapshot để soi từng cảnh"
+        }
+       ]
       },
       {
        "id": "len-lich-dang",
@@ -151,7 +213,13 @@
        "dau_ra": "nhac-ten.md",
        "can_noi": null,
        "skill": null,
-       "web": true
+       "web": true,
+       "skill_them": [
+        {
+         "ten": "agent-browser",
+         "khi": "đọc trang công khai mà WebFetch không lấy được (trang phải chạy JavaScript, phải cuộn)"
+        }
+       ]
       },
       {
        "id": "gom-phan-hoi",
@@ -192,7 +260,13 @@
        "dau_ra": "qua-tang.md và nội dung quà",
        "can_noi": "Form đăng ký và dịch vụ email",
        "skill": "phong-marketing",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "frontend-design",
+         "khi": "trình bày checklist hoặc trang quà tặng"
+        }
+       ]
       },
       {
        "id": "phan-nhom-khach",
@@ -298,7 +372,17 @@
        "dau_ra": "thay đổi trên nhánh, kèm mô tả",
        "can_noi": null,
        "skill": "web-fanpage-growth-master",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "frontend-design",
+         "khi": "thiết kế hoặc làm mới giao diện"
+        },
+        {
+         "ten": "agent-browser",
+         "khi": "mở trang xem thử trên khổ điện thoại và máy tính"
+        }
+       ]
       },
       {
        "id": "tai-che-noi-dung",
@@ -307,7 +391,13 @@
        "dau_ra": "các file bài mới",
        "can_noi": null,
        "skill": "phong-san-xuat-noi-dung",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "hyperframes",
+         "khi": "chuyển bài viết thành video ngắn hoặc đổi khổ hình"
+        }
+       ]
       },
       {
        "id": "form-thu-khach",
@@ -316,7 +406,13 @@
        "dau_ra": "form.html bản nháp",
        "can_noi": "Nơi nhận dữ liệu form",
        "skill": "web-fanpage-growth-master",
-       "web": false
+       "web": false,
+       "skill_them": [
+        {
+         "ten": "frontend-design",
+         "khi": "thiết kế giao diện form"
+        }
+       ]
       }
      ]
     },
@@ -372,5 +468,14 @@
     }
    ]
   }
- ]
+ ],
+ "luat_skill": {
+  "agent-browser": "Chỉ đọc trang công khai. Không đăng nhập, đăng bài, bình luận, nhắn tin, gửi form hay mua hàng. Chưa có lệnh thì dùng `npx -y agent-browser`.",
+  "hyperframes": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
+  "hyperframes-cli": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
+  "hyperframes-registry": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
+  "media-use": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
+  "style-sampling": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết.",
+  "reverse-any-video": "Dựng 1080x1920 cho video dọc. Thống kê sử dụng đã tắt nên bỏ qua bước Usage note, không chạy `events`. Không chạy `share`, `publish`, `cloud` hay `generate` tốn credit; cần thì tạo cảnh báo để chủ kênh quyết."
+ }
 }

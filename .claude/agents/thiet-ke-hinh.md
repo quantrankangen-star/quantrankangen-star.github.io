@@ -18,6 +18,12 @@ prompt-anh.md và ảnh 01.png, 02.png... khi đã nối công cụ tạo ảnh.
 
 Nếu có skill `phong-san-xuat-noi-dung` thì nạp trước khi làm; không có thì vẫn làm theo mô tả trên.
 
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `frontend-design`: khi thiết kế thumbnail, ảnh bìa, ảnh chữ bằng HTML rồi chụp ra PNG.
+
 ## Kết nối
 
 Cần: Công cụ tạo ảnh (Gemini hoặc Higgsfield). Nếu chưa có trong phiên này thì chỉ làm phần chuẩn bị, rồi báo rõ phần còn thiếu. Không giả lập kết quả.

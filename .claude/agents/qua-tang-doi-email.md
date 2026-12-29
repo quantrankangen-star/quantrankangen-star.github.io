@@ -18,6 +18,12 @@ qua-tang.md và nội dung quà. Ghi vào thư mục tuần mà điều phối g
 
 Nếu có skill `phong-marketing` thì nạp trước khi làm; không có thì vẫn làm theo mô tả trên.
 
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `frontend-design`: khi trình bày checklist hoặc trang quà tặng.
+
 ## Kết nối
 
 Cần: Form đăng ký và dịch vụ email. Nếu chưa có trong phiên này thì chỉ làm phần chuẩn bị, rồi báo rõ phần còn thiếu. Không giả lập kết quả.

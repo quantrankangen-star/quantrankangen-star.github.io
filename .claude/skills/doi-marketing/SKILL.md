@@ -37,6 +37,12 @@ Giao `dang-da-kenh`. Khi người dùng hoặc n8n trả link thật thì ghi `d
 2. `nap-lai-vong-lap` chạy `vong-lap` và viết đề xuất.
 3. Trình đề xuất. Tuần sau Bộ phận 1 đọc file này.
 
+## Skill dùng chung
+
+- `grilling` (người dùng gõ `/grill-me`): hỏi vặn để làm rõ kế hoạch trước khi làm. Bạn tự chạy, đừng giao agent con vì agent con không hỏi được người dùng. Nên dùng khi mở kênh mới, đổi ngách, hoặc làm chiến dịch lớn; bỏ qua ở vòng tuần thường.
+- `find-skills`: tìm skill khi đội thiếu khả năng. Trình tên, nguồn, lượt cài cho người dùng chọn; không tự cài.
+- Skill của từng agent ghi trong `marketing/so-do.json` (`skill_them`).
+
 ## Việc lẻ
 
 Bình luận, tin nhắn, email, SEO, khách: chọn đúng một agent trong sơ đồ.

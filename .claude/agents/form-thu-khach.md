@@ -18,6 +18,12 @@ form.html bản nháp. Ghi vào thư mục tuần mà điều phối giao, trong
 
 Nếu có skill `web-fanpage-growth-master` thì nạp trước khi làm; không có thì vẫn làm theo mô tả trên.
 
+## Skill có sẵn trong repo
+
+Chỉ nạp skill mà việc đang làm cần:
+
+- `frontend-design`: khi thiết kế giao diện form.
+
 ## Kết nối
 
 Cần: Nơi nhận dữ liệu form. Nếu chưa có trong phiên này thì chỉ làm phần chuẩn bị, rồi báo rõ phần còn thiếu. Không giả lập kết quả.
