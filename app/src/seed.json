@@ -1,0 +1,129 @@
+{
+ "config": {
+  "project_root": "C:/affiliate-factory",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "content_ratio_rule": {
+   "value_entertain_no_link": 0.6,
+   "review_comparison": 0.3,
+   "direct_sales": 0.1
+  },
+  "channels": [
+   {
+    "channel_id": "CH01_HOME",
+    "name": "Trạm Tiện Ích Nhà Gọn",
+    "niche": "Tiện ích không gian sống, decor tối giản, sắp xếp nhà cửa",
+    "target_audience": "Nam/Nữ 24-40 tuổi, ở chung cư/nhà phố, dân văn phòng",
+    "platforms": [
+     "Facebook Reels",
+     "TikTok",
+     "YouTube Shorts"
+    ],
+    "best_post_times": [
+     "11:30",
+     "19:30",
+     "21:00"
+    ],
+    "hook_style": "Trước - Sau (Before/After) góc bừa bộn; giải phóng không gian trong 3 giây",
+    "default_hashtags": [
+     "#tienichnhacua",
+     "#decorphongtro",
+     "#nhagondep",
+     "#sapxepnhacua"
+    ]
+   },
+   {
+    "channel_id": "CH02_KITCHEN",
+    "name": "Bếp Nhanh Sống Chất",
+    "niche": "Gia dụng nhà bếp thông minh, sơ chế nhanh, khay/hộp bảo quản",
+    "target_audience": "Phụ nữ 25-45 tuổi, nội trợ hiện đại, gia đình trẻ bận rộn",
+    "platforms": [
+     "Facebook Reels",
+     "TikTok",
+     "YouTube Shorts"
+    ],
+    "best_post_times": [
+     "10:30",
+     "17:30",
+     "20:30"
+    ],
+    "hook_style": "Quay cận cảnh ASMR thao tác 1 tay, không lộ mặt, tiết kiệm thời gian nấu",
+    "default_hashtags": [
+     "#giadungthongminh",
+     "#meovatnhabep",
+     "#bepnhanh",
+     "#reviewgiadung"
+    ]
+   },
+   {
+    "channel_id": "CH03_TECH",
+    "name": "Bàn Làm Việc Số",
+    "niche": "Điện tử, phụ kiện PC/laptop, cáp sạc, đèn bàn, thiết bị tự động hóa",
+    "target_audience": "Nam 20-38 tuổi, IT, freelancer, người làm việc tại nhà (WFH), trader",
+    "platforms": [
+     "Facebook Reels",
+     "TikTok",
+     "YouTube Shorts"
+    ],
+    "best_post_times": [
+     "12:00",
+     "20:00",
+     "22:00"
+    ],
+    "hook_style": "Giải quyết lỗi vặt (rối dây, nóng máy, chật bàn); test thông số ngắn gọn",
+    "default_hashtags": [
+     "#desksetup",
+     "#phukiencongnghe",
+     "#banlamviec",
+     "#reviewcongnghe"
+    ]
+   },
+   {
+    "channel_id": "CH04_CAMP",
+    "name": "Lều & Cà Phê",
+    "niche": "Đồ dùng cắm trại (camping/glamping), bếp dã ngoại, ghế xếp, bình giữ nhiệt",
+    "target_audience": "Nam/Nữ 22-40 tuổi, thích du lịch tự túc, đi phượt cuối tuần",
+    "platforms": [
+     "Facebook Reels",
+     "TikTok",
+     "YouTube Shorts"
+    ],
+    "best_post_times": [
+     "07:30",
+     "18:30",
+     "21:00"
+    ],
+    "hook_style": "Không khí chill ngoài trời, pha cà phê/nấu ăn thiên nhiên, độ gọn khi gấp lại",
+    "default_hashtags": [
+     "#campingvietnam",
+     "#docamtrai",
+     "#dangoai",
+     "#glamping"
+    ]
+   },
+   {
+    "channel_id": "CH05_AUTO",
+    "name": "Xe Điện & Hành Trình",
+    "niche": "Phụ kiện ô tô (tối ưu cho xe điện như VF 5), bơm lốp, sạc nhanh, vệ sinh xe",
+    "target_audience": "Nam 25-45 tuổi, chủ xe ô tô/xe điện mới, hay chạy đường dài/cao tốc",
+    "platforms": [
+     "Facebook Reels",
+     "TikTok",
+     "YouTube Shorts"
+    ],
+    "best_post_times": [
+     "07:00",
+     "12:15",
+     "20:30"
+    ],
+    "hook_style": "Món đồ nhỏ cứu nguy trên cao tốc, review thực tế gắn trên táp-lô/cốp xe",
+    "default_hashtags": [
+     "#phukienoto",
+     "#xedien",
+     "#vinfastvf5",
+     "#meolaixe"
+    ]
+   }
+  ]
+ },
+ "csv": "product_id,channel_id,product_name,price_vnd,commission_est,media_folder,affiliate_url,status\nP001,CH01_HOME,\"Kệ góc dán tường nhà tắm thoát nước\",65000,12%,01_media_assets/CH01_HOME/P001_ke_goc_nha_tam,https://s.shopee.vn/DEMO_P001,READY\nP002,CH01_HOME,\"Hộp giấu ổ điện và dây sạc bàn làm việc\",89000,15%,01_media_assets/CH01_HOME/P002_hop_dung_day_dien,https://s.shopee.vn/DEMO_P002,READY\nP101,CH02_KITCHEN,\"Dụng cụ băm tỏi ớt kéo tay mini\",129000,10%,01_media_assets/CH02_KITCHEN/P101_may_bam_toi_keo_tay,https://s.shopee.vn/DEMO_P101,READY\nP102,CH02_KITCHEN,\"Khay mứt Tết 6 hũ nắp vàng sang trọng\",285000,14%,01_media_assets/CH02_KITCHEN/P102_khay_mut_tet_6_hu,https://s.shopee.vn/DEMO_P102,READY\nP201,CH03_TECH,\"Giá đỡ laptop nhôm gấp gọn tản nhiệt\",145000,11%,01_media_assets/CH03_TECH/P201_de_tan_nhiet_laptop,https://s.shopee.vn/DEMO_P201,DRAFT\nP301,CH04_CAMP,\"Ghế xếp dã ngoại khung hợp kim siêu nhẹ\",240000,12%,01_media_assets/CH04_CAMP/P301_ghe_xep_cam_trai,https://s.shopee.vn/DEMO_P301,DRAFT\nP401,CH05_AUTO,\"Bơm lốp ô tô điện tử tự ngắt mini\",390000,9%,01_media_assets/CH05_AUTO/P401_bom_lop_mini_oto,https://s.shopee.vn/DEMO_P401,DRAFT\n"
+}
