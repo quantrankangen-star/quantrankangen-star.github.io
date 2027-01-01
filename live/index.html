@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bàn điều khiển live</title>
+<style>
+:root{--bg:#15171c;--panel:#1f222a;--line:#353a46;--text:#f2f3f5;--dim:#a7adba;--hot:#ff4d5e;--gold:#ffc93c;--ok:#3ecf8e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+h1{font-size:18px;margin:0 auto 0 0}
+h2{font-size:15px;margin:0 0 10px}
+main{display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:20px;padding:20px;max-width:1400px;margin:auto}
+.stage{position:sticky;top:78px;align-self:start;text-align:center}
+canvas{max-width:100%;max-height:calc(100vh - 190px);border-radius:10px;border:1px solid var(--line);background:#000}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;align-content:start}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:#2b303b;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover{background:#363c49}
+button:disabled{opacity:.5;cursor:not-allowed}
+button[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#08130d;font-weight:600}
+button.rec{background:var(--hot);border-color:var(--hot);color:#1b0508;font-weight:700}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input[type=checkbox]{width:auto}
+input[type=range]{padding:0}
+textarea{min-height:84px;resize:vertical}
+label{display:block;margin:10px 0 4px;color:var(--dim);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fx{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fx button{padding:14px 8px}
+kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:12px;margin-left:4px}
+.hint{color:var(--dim);font-size:13px;margin:10px 0 0}
+#products button{display:block;width:100%;text-align:left;margin-top:6px;overflow-wrap:anywhere}
+#status{min-height:24px;margin:10px 0 0;color:var(--gold);font-size:14px}
+@media(max-width:800px){main{grid-template-columns:1fr;padding:12px}.stage{position:static}header{position:static;padding:12px}canvas{max-height:60vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bàn điều khiển live</h1>
+  <button id="btnScreen" aria-pressed="false">Chụp màn hình</button>
+  <button id="btnCam" aria-pressed="false">Camera</button>
+  <button id="btnMic" aria-pressed="false">Micro</button>
+  <button id="btnOut">Mở cửa sổ phát</button>
+  <button id="btnRec" class="rec">Quay video</button>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="stage" width="1080" height="1920" aria-label="Hình xem trước của phiên live"></canvas>
+    <p id="status" role="status"></p>
+  </div>
+  <div class="panels">
+    <section>
+      <h2>Hiệu ứng</h2>
+      <div class="fx" id="fx">
+        <button data-fx="hearts">Mưa tim<kbd>1</kbd></button>
+        <button data-fx="confetti">Pháo giấy<kbd>2</kbd></button>
+        <button data-fx="fireworks">Pháo hoa<kbd>3</kbd></button>
+        <button data-fx="stars">Mưa sao<kbd>4</kbd></button>
+        <button data-fx="sale">Chữ nổ lớn<kbd>5</kbd></button>
+        <button data-fx="thanks">Cảm ơn<kbd>6</kbd></button>
+      </div>
+      <label for="saleText">Chữ nổ lớn</label>
+      <input id="saleText" data-save maxlength="24" value="CHỐT ĐƠN!">
+      <label for="thanksText">Lời cảm ơn</label>
+      <input id="thanksText" data-save maxlength="40" value="Cảm ơn cả nhà!">
+      <p class="hint">Hiệu ứng chỉ để trang trí hình, không cộng vào số tim của TikTok hay Shopee.</p>
+    </section>
+    <section>
+      <h2>Sản phẩm đang bán</h2>
+      <label for="productList">Mỗi dòng: Tên | Giá | Ghi chú</label>
+      <textarea id="productList" data-save placeholder="Áo khoác gió | 199.000đ | Mã giảm trong giỏ số 1"></textarea>
+      <div id="products"></div>
+      <div class="row"><button id="closeup" aria-pressed="false">Soi cận sản phẩm<kbd>Z</kbd></button><button id="hideProduct">Ẩn sản phẩm</button></div>
+      <label for="zoom">Độ phóng khi soi cận</label><input id="zoom" data-save type="range" min="1" max="4" step="0.1" value="2">
+      <p class="hint">Soi cận phóng camera ra toàn khung và tắt lật gương, để khách đọc được chữ trên sản phẩm.</p>
+    </section>
+    <section>
+      <h2>Đếm ngược</h2>
+      <div class="two">
+        <div><label for="cdText">Nội dung</label><input id="cdText" data-save maxlength="28" value="Ưu đãi còn"></div>
+        <div><label for="cdMin">Số phút</label><input id="cdMin" data-save type="number" min="0.5" max="600" step="0.5" value="5"></div>
+      </div>
+      <div class="row"><button id="cdStart">Bắt đầu</button><button id="cdStop">Tắt</button></div>
+      <p class="hint">Hết giờ thì màn hình hiện "Hết giờ".</p>
+    </section>
+    <section>
+      <h2>Ghim bình luận của khách</h2>
+      <label for="cName">Tên khách</label><input id="cName" maxlength="30">
+      <label for="cText">Bình luận</label><input id="cText" maxlength="140">
+      <div class="row"><button id="cShow">Hiện lên hình</button><button id="cHide">Ẩn</button></div>
+      <p class="hint">Chép bình luận thật trong phiên live để đọc và trả lời.</p>
+    </section>
+    <section>
+      <h2>Quay số tặng quà</h2>
+      <label for="names">Người tham gia, mỗi dòng một tên</label>
+      <textarea id="names" placeholder="Dán tên những khách đã bình luận"></textarea>
+      <div class="row"><button id="draw">Quay số</button><button id="drawHide">Ẩn kết quả</button></div>
+      <p class="hint">Tên trùng chỉ tính một lần, ai cũng có cơ hội như nhau.</p>
+    </section>
+    <section>
+      <h2>Chữ chạy</h2>
+      <label for="ticker">Nội dung (để trống là tắt)</label>
+      <input id="ticker" data-save maxlength="200" placeholder="Bấm theo dõi để nhận thông báo phiên live sau">
+    </section>
+    <section>
+      <h2>Khung hình</h2>
+      <div class="two">
+        <div><label for="ratio">Khổ hình</label><select id="ratio" data-save><option value="p">Dọc 9:16</option><option value="l">Ngang 16:9</option></select></div>
+        <div><label for="fit">Màn hình chụp</label><select id="fit" data-save><option value="contain">Thấy đủ</option><option value="cover">Lấp đầy khung</option></select></div>
+        <div><label for="bg">Nền</label><select id="bg" data-save><option value="dark">Nền tối</option><option value="green">Nền xanh để tách</option></select></div>
+        <div><label for="camPos">Vị trí camera</label><select id="camPos" data-save><option value="tr">Trên phải</option><option value="tl">Trên trái</option><option value="br">Dưới phải</option><option value="bl">Dưới trái</option><option value="full">Toàn khung</option></select></div>
+      </div>
+      <label for="camSize">Cỡ camera</label><input id="camSize" data-save type="range" min="18" max="55" value="32">
+      <label><input id="mirror" data-save type="checkbox" checked> Lật camera như soi gương</label>
+    </section>
+    <section>
+      <h2>Đưa lên TikTok, Shopee</h2>
+      <p class="hint">1. Bật chụp màn hình hoặc camera, rồi bấm "Mở cửa sổ phát".<br>
+      2. Trong OBS hoặc TikTok LIVE Studio, thêm nguồn "Chụp cửa sổ" và chọn cửa sổ "Hình phát live".<br>
+      3. Thêm micro ngay trong phần mềm đó, vì cửa sổ phát không có tiếng.<br>
+      4. Đừng thu nhỏ hay đóng cửa sổ phát và trang này khi đang live.</p>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("stage"), ctx = canvas.getContext("2d");
+const FONT = 'system-ui,"Segoe UI",Roboto,sans-serif';
+const say = t => { $("status").textContent = t; };
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* ---------- Lưu cài đặt trên máy này ---------- */
+const KEY = "ban-dieu-khien-live";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+document.querySelectorAll("[data-save]").forEach(el => {
+  const prop = el.type === "checkbox" ? "checked" : "value";
+  if (el.id in saved) el[prop] = saved[el.id];
+  el.addEventListener("input", () => {
+    saved[el.id] = el[prop];
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+  });
+});
+
+/* ---------- Nguồn hình và tiếng ---------- */
+const src = { screen: null, cam: null, mic: null };
+const btn = { screen: $("btnScreen"), cam: $("btnCam"), mic: $("btnMic") };
+const vids = { screen: document.createElement("video"), cam: document.createElement("video") };
+for (const v of Object.values(vids)) { v.muted = true; v.playsInline = true; }
+let audio = null; const nodes = {};
+function mixer() {
+  if (!audio) { const c = new AudioContext(); audio = { c, out: c.createMediaStreamDestination() }; }
+  audio.c.resume();
+  return audio;
+}
+function stopSrc(kind) {
+  const s = src[kind]; if (!s) return;
+  src[kind] = null;
+  s.getTracks().forEach(t => t.stop());
+  if (vids[kind]) vids[kind].srcObject = null;
+  if (nodes[kind]) { nodes[kind].disconnect(); delete nodes[kind]; }
+  btn[kind].setAttribute("aria-pressed", "false");
+  if (kind === "cam") { closeup = false; $("closeup").setAttribute("aria-pressed", "false"); }
+}
+const ask = {
+  screen: () => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true }),
+  cam: () => navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } } }),
+  mic: () => navigator.mediaDevices.getUserMedia({ audio: true })
+};
+const label = { screen: "màn hình", cam: "camera", mic: "micro" };
+async function toggle(kind) {
+  if (src[kind]) { stopSrc(kind); say("Đã tắt " + label[kind] + "."); return; }
+  if (!navigator.mediaDevices || (kind === "screen" && !navigator.mediaDevices.getDisplayMedia)) {
+    say("Trình duyệt này không hỗ trợ. Hãy mở bằng Chrome hoặc Edge trên máy tính."); return;
+  }
+  btn[kind].disabled = true;
+  try {
+    const s = await ask[kind]();
+    src[kind] = s;
+    s.getTracks()[0].addEventListener("ended", () => {
+      if (src[kind] === s) { stopSrc(kind); say("Nguồn " + label[kind] + " đã dừng."); }
+    });
+    if (s.getAudioTracks().length) {
+      const m = mixer();
+      nodes[kind] = m.c.createMediaStreamSource(s);
+      nodes[kind].connect(m.out);
+    }
+    btn[kind].setAttribute("aria-pressed", "true");
+    say("Đã bật " + label[kind] + ".");
+    if (vids[kind]) { vids[kind].srcObject = s; await vids[kind].play(); }
+  } catch (e) {
+    stopSrc(kind);
+    say(e.name === "NotAllowedError" ? "Chưa được cấp quyền dùng " + label[kind] + "."
+      : e.name === "NotFoundError" ? "Không tìm thấy " + label[kind] + " trên máy."
+      : "Không bật được " + label[kind] + ": " + e.message);
+  } finally { btn[kind].disabled = false; }
+}
+for (const k of Object.keys(btn)) btn[k].onclick = () => toggle(k);
+
+/* ---------- Hiệu ứng ---------- */
+const COLORS = ["#ff4d5e", "#ffc93c", "#3ecf8e", "#4da3ff", "#ff8ad8", "#ffffff"];
+let parts = [], pending = [], big = null, now = performance.now();
+const pick = () => COLORS[Math.floor(Math.random() * COLORS.length)];
+const add = p => { if (parts.length < 900) parts.push({ age: 0, rot: rand(0, 6), vr: rand(-3, 3), ...p }); };
+const fx = {
+  hearts() {
+    const W = canvas.width, H = canvas.height;
+    for (let i = 0; i < 45; i++) add({ kind: "heart", x: rand(0, W), y: H + rand(0, H * .35), vx: rand(-40, 40), vy: -rand(.3, .55) * H, g: 0, size: rand(30, 85), life: 4.5, color: ["#ff4d5e", "#ff7a9c", "#ff2e63"][i % 3], rot: 0, vr: 0 });
+  },
+  confetti() {
+    const W = canvas.width, H = canvas.height;
+    for (let i = 0; i < 170; i++) { const left = i % 2; add({ kind: "rect", x: left ? 0 : W, y: H * .7, vx: (left ? 1 : -1) * rand(.1, 1) * W, vy: -rand(.3, 1) * H, g: H * .8, size: rand(14, 30), life: 4, color: pick(), vr: rand(-9, 9) }); }
+  },
+  fireworks() {
+    for (let n = 0; n < 5; n++) pending.push({ at: now + n * 380, run() {
+      const x = rand(.15, .85) * canvas.width, y = rand(.12, .5) * canvas.height, c = pick();
+      for (let i = 0; i < 60; i++) { const a = rand(0, Math.PI * 2), v = rand(120, 560); add({ kind: "dot", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 240, size: rand(7, 14), life: 1.7, color: c }); }
+    } });
+  },
+  stars() {
+    const W = canvas.width, H = canvas.height;
+    for (let i = 0; i < 60; i++) add({ kind: "star", x: rand(0, W), y: -rand(0, H * .5), vx: rand(-30, 30), vy: rand(.3, .55) * H, g: 0, size: rand(20, 50), life: 5, color: i % 3 ? "#ffc93c" : "#ffffff" });
+  },
+  sale() { big = { text: $("saleText").value.trim(), t0: now, color: "#ffc93c" }; fx.confetti(); },
+  thanks() { big = { text: $("thanksText").value.trim(), t0: now, color: "#ffffff" }; fx.hearts(); }
+};
+$("fx").onclick = e => { const b = e.target.closest("button"); if (b) fx[b.dataset.fx](); };
+addEventListener("keydown", e => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.("input,textarea,select")) return;
+  if (e.key.toLowerCase() === "z") { $("closeup").click(); return; }
+  const b = $("fx").children[Number(e.key) - 1];
+  if (b) b.click();
+});
+function shape(p) {
+  const s = p.size; ctx.fillStyle = p.color; ctx.beginPath();
+  if (p.kind === "rect") ctx.rect(-s / 2, -s / 4, s, s / 2);
+  else if (p.kind === "dot") ctx.arc(0, 0, s / 2, 0, 7);
+  else if (p.kind === "star") for (let i = 0; i < 10; i++) { const r = i % 2 ? s * .22 : s * .5, a = i * Math.PI / 5 - Math.PI / 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  else { ctx.moveTo(0, s * .45); ctx.bezierCurveTo(-s * .9, -s * .15, -s * .4, -s * .65, 0, -s * .22); ctx.bezierCurveTo(s * .4, -s * .65, s * .9, -s * .15, 0, s * .45); }
+  ctx.fill();
+}
+
+/* ---------- Bảng thông tin ---------- */
+let product = null, countdown = null, comment = null, lucky = null;
+function renderProducts() {
+  const box = $("products"); box.textContent = "";
+  $("productList").value.split("\n").map(l => l.split("|").map(s => s.trim())).filter(a => a[0]).forEach(([name, price = "", note = ""]) => {
+    const b = document.createElement("button");
+    b.textContent = "Hiện: " + name + (price ? ", " + price : "");
+    b.onclick = () => { product = { name, price, note }; };
+    box.append(b);
+  });
+}
+$("productList").addEventListener("input", renderProducts); renderProducts();
+let closeup = false;
+$("closeup").onclick = () => {
+  if (!closeup && !src.cam) { say("Hãy bật camera trước khi soi cận."); return; }
+  closeup = !closeup; $("closeup").setAttribute("aria-pressed", closeup);
+};
+$("hideProduct").onclick = () => { product = null; };
+$("cdStart").onclick = () => {
+  const m = Number($("cdMin").value);
+  if (!(m > 0 && m <= 600)) { say("Số phút đếm ngược phải từ 0,5 đến 600."); return; }
+  countdown = { end: Date.now() + m * 60000, text: $("cdText").value.trim() };
+};
+$("cdStop").onclick = () => { countdown = null; };
+$("cShow").onclick = () => {
+  const text = $("cText").value.trim();
+  if (!text) { say("Chưa có nội dung bình luận."); return; }
+  comment = { name: $("cName").value.trim() || "Khách", text };
+};
+$("cHide").onclick = () => { comment = null; };
+function randomIndex(n) { // Bỏ phần dư để mọi người có xác suất bằng nhau
+  const a = new Uint32Array(1), max = Math.floor(2 ** 32 / n) * n;
+  do crypto.getRandomValues(a); while (a[0] >= max);
+  return a[0] % n;
+}
+$("draw").onclick = () => {
+  const seen = new Map();
+  $("names").value.split("\n").map(s => s.trim()).filter(Boolean).forEach(n => { const k = n.normalize("NFC").toLowerCase(); if (!seen.has(k)) seen.set(k, n); });
+  const list = [...seen.values()];
+  if (list.length < 2) { say("Cần ít nhất 2 người khác nhau để quay số."); return; }
+  lucky = { list, winner: list[randomIndex(list.length)], t0: now, done: false };
+  say("Đang quay số với " + list.length + " người.");
+};
+$("drawHide").onclick = () => { lucky = null; };
+
+/* ---------- Vẽ hình ---------- */
+function setRatio() { [canvas.width, canvas.height] = $("ratio").value === "p" ? [1080, 1920] : [1920, 1080]; parts = []; }
+$("ratio").addEventListener("change", setRatio); setRatio();
+function drawVideo(v, x, y, w, h, mode, flip, zoom = 1) {
+  const s = (mode === "cover" ? Math.max : Math.min)(w / v.videoWidth, h / v.videoHeight) * zoom;
+  const dw = v.videoWidth * s, dh = v.videoHeight * s;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.translate(x + w / 2, y + h / 2); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(v, -dw / 2, -dh / 2, dw, dh); ctx.restore();
+}
+const ready = k => src[k] && vids[k].readyState >= 2 && vids[k].videoWidth;
+function box(x, y, w, h, color, r = 24) { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+function text(t, x, y, size, color, maxW, weight = 700, align = "left") {
+  ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = color;
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  const w = ctx.measureText(t).width;
+  if (maxW && w > maxW) { size = Math.max(size * .6, size * maxW / w); ctx.font = `${weight} ${size}px ${FONT}`; }
+  if (maxW && ctx.measureText(t).width > maxW) { const c = [...t]; while (c.length && ctx.measureText(c.join("") + "…").width > maxW) c.pop(); t = c.join("") + "…"; }
+  ctx.fillText(t, x, y);
+}
+function wrap(t, size, maxW, maxLines) {
+  ctx.font = `500 ${size}px ${FONT}`;
+  const lines = []; let cur = "";
+  for (const w of t.split(/\s+/)) { const n = cur ? cur + " " + w : w; if (cur && ctx.measureText(n).width > maxW) { lines.push(cur); cur = w; } else cur = n; }
+  lines.push(cur);
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] += "…"; }
+  return lines;
+}
+function draw() {
+  const t = performance.now(), dt = Math.min(.1, (t - now) / 1000); now = t;
+  const W = canvas.width, H = canvas.height, tall = H > W, green = $("bg").value === "green";
+  ctx.fillStyle = green ? "#00ff00" : "#15171c"; ctx.fillRect(0, 0, W, H);
+  // Chừa phần trên và dưới, nơi nút và khung bình luận của app hay che
+  const top = H * (tall ? .11 : .05), bottom = H * (tall ? .72 : .95), m = 40, cardW = Math.min(W - m * 2, 1000);
+  const full = closeup || $("camPos").value === "full";
+  if (full && ready("cam")) drawVideo(vids.cam, 0, 0, W, H, "cover", !closeup && $("mirror").checked, closeup ? Number($("zoom").value) : 1);
+  if (ready("screen") && !(full && ready("cam"))) drawVideo(vids.screen, 0, 0, W, H, $("fit").value);
+  if (!ready("screen") && !ready("cam") && !green) text("Chưa bật màn hình hoặc camera", W / 2, H / 2, 44, "#a7adba", W - 80, 500, "center");
+
+  let y = top;
+  const tick = $("ticker").value.trim();
+  if (tick) {
+    box(0, y, W, 68, "#ff4d5e", 0);
+    ctx.font = `600 36px ${FONT}`;
+    const len = ctx.measureText(tick).width;
+    text(tick, W - (t * .14) % (W + len), y + 35, 36, "#1b0508", 0, 600);
+    y += 88;
+  }
+  if (countdown) {
+    const s = Math.max(0, Math.ceil((countdown.end - Date.now()) / 1000)), p = n => String(n).padStart(2, "0");
+    const clock = s >= 3600 ? `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` : `${p(Math.floor(s / 60))}:${p(s % 60)}`;
+    box(m, y, 480, 96, "#ffc93c");
+    if (s) { text(countdown.text, m + 24, y + 49, 34, "#1b1503", 230, 600); text(clock, m + 456, y + 50, 54, "#1b1503", 190, 800, "right"); }
+    else text("Hết giờ", m + 240, y + 50, 50, "#1b1503", 440, 800, "center");
+    y += 116;
+  }
+  let by = bottom;
+  if (product) {
+    const h = product.note ? 190 : 140; by -= h;
+    box(m, by, cardW, h, "#ffffff"); box(m, by, 14, h, "#ff4d5e", 7);
+    const nameW = product.price ? cardW * .55 : cardW - 80;
+    text(product.name, m + 44, by + 70, 50, "#15171c", nameW);
+    if (product.price) text(product.price, m + cardW - 32, by + 70, 60, "#c9182b", cardW * .34, 800, "right");
+    if (product.note) text(product.note, m + 44, by + 142, 34, "#4b5060", cardW - 84, 500);
+    by -= 20;
+  }
+  if (comment) {
+    const lines = wrap(comment.text, 42, cardW - 72, 3), h = 92 + lines.length * 54; by -= h;
+    box(m, by, cardW, h, "rgba(21,23,28,.9)");
+    text(comment.name, m + 36, by + 46, 34, "#ffc93c", cardW - 72);
+    lines.forEach((l, i) => text(l, m + 36, by + 104 + i * 54, 42, "#ffffff", cardW - 72, 500));
+    by -= 20;
+  }
+  if (ready("cam") && !full) {
+    const pos = $("camPos").value, w = Math.min(W, H) * $("camSize").value / 100, h = w * 4 / 3;
+    const x = pos[1] === "r" ? W - w - m : m, cy = pos[0] === "t" ? y : by - h;
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x, cy, w, h, 28); ctx.clip();
+    drawVideo(vids.cam, x, cy, w, h, "cover", $("mirror").checked); ctx.restore();
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(x, cy, w, h, 28); ctx.stroke();
+  }
+
+  pending = pending.filter(p => p.at > t || (p.run(), false));
+  parts = parts.filter(p => (p.age += dt) < p.life);
+  for (const p of parts) {
+    p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    ctx.save(); ctx.globalAlpha = Math.min(1, (p.life - p.age) * 1.5); ctx.translate(p.x, p.y); ctx.rotate(p.rot); shape(p); ctx.restore();
+  }
+  if (lucky) {
+    const e = t - lucky.t0, done = e > 4000, w = Math.min(W - 120, 900), x = (W - w) / 2, cy = H * .36;
+    const name = done ? lucky.winner : lucky.list[Math.floor(Math.sqrt(e) * 1.2) % lucky.list.length];
+    box(x, cy, w, 290, "#c9182b", 36);
+    text(done ? "Chúc mừng" : "Đang quay số", W / 2, cy + 78, 46, "#ffe7a3", w - 80, 600, "center");
+    text(name, W / 2, cy + 180, 86, "#ffffff", w - 80, 800, "center");
+    if (done && !lucky.done) { lucky.done = true; say("Người trúng: " + lucky.winner); fx.confetti(); }
+  }
+  if (big) {
+    const e = (t - big.t0) / 1000;
+    if (e > 2.8 || !big.text) big = null;
+    else {
+      const k = e < .25 ? e / .25 * 1.15 : 1.15 - Math.min(.15, (e - .25));
+      ctx.save(); ctx.globalAlpha = Math.min(1, (2.8 - e) * 2); ctx.translate(W / 2, H * .42); ctx.scale(k, k); ctx.rotate(-.05);
+      ctx.font = `900 170px ${FONT}`; const size = Math.min(170, 170 * (W * .82) / ctx.measureText(big.text).width);
+      ctx.font = `900 ${size}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+      ctx.lineWidth = size * .2; ctx.strokeStyle = "#c9182b"; ctx.strokeText(big.text, 0, 0);
+      ctx.fillStyle = big.color; ctx.fillText(big.text, 0, 0); ctx.restore();
+    }
+  }
+}
+// Nhịp vẽ chạy trong Worker để không bị trình duyệt hãm khi chuyển sang cửa sổ khác
+const clock = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),1000/30)"], { type: "text/javascript" })));
+clock.onmessage = draw;
+
+/* ---------- Cửa sổ phát ---------- */
+let outWin = null, outStream = null;
+$("btnOut").onclick = () => {
+  if (outWin && !outWin.closed) { outWin.focus(); return; }
+  const tall = canvas.height > canvas.width;
+  outWin = open("", "hinh-phat-live", tall ? "popup,width=540,height=960" : "popup,width=1280,height=720");
+  if (!outWin) { say("Trình duyệt chặn cửa sổ mới. Hãy cho phép trang này mở cửa sổ bật lên."); return; }
+  const d = outWin.document; d.title = "Hình phát live";
+  d.body.style.cssText = "margin:0;background:#000;overflow:hidden";
+  const v = d.createElement("video"); v.muted = true; v.autoplay = true; v.playsInline = true;
+  v.style.cssText = "width:100vw;height:100vh;object-fit:contain;display:block";
+  outStream ||= canvas.captureStream(30);
+  d.body.replaceChildren(v); v.srcObject = outStream; v.play().catch(() => {});
+};
+
+/* ---------- Quay video ---------- */
+let rec = null;
+$("btnRec").onclick = async () => {
+  if (rec) { if (rec.r.state !== "inactive") rec.r.stop(); return; }
+  if (!window.MediaRecorder) { say("Trình duyệt này không quay được video."); return; }
+  $("btnRec").disabled = true;
+  try {
+    const mime = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(x => MediaRecorder.isTypeSupported(x)) || "";
+    const ext = mime.startsWith("video/mp4") ? "mp4" : "webm", type = mime.split(";")[0] || "video/webm";
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    const name = `live-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
+    const m = mixer();
+    let file = null;
+    if (window.showSaveFilePicker) {
+      try { file = await (await showSaveFilePicker({ suggestedName: name, types: [{ description: "Video", accept: { [type]: ["." + ext] } }] })).createWritable(); }
+      catch (e) { if (e.name === "AbortError") { say("Đã huỷ quay video."); return; } }
+    }
+    const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...m.out.stream.getAudioTracks()]);
+    const r = new MediaRecorder(stream, { ...(mime && { mimeType: mime }), videoBitsPerSecond: 6e6 });
+    const chunks = []; let queue = Promise.resolve(), failed = null;
+    r.ondataavailable = e => {
+      if (!e.data.size) return;
+      if (!file) { chunks.push(e.data); return; }
+      queue = queue.then(() => file.write(e.data)).catch(err => { if (!failed) { failed = err; if (r.state !== "inactive") r.stop(); } });
+    };
+    r.onerror = e => { failed = e.error || new Error("lỗi bộ quay"); };
+    r.onstop = async () => {
+      clearInterval(rec.timer); stream.getVideoTracks().forEach(x => x.stop());
+      $("btnRec").disabled = true; $("btnRec").textContent = "Đang lưu…";
+      try {
+        await queue;
+        if (file) await file.close();
+        else {
+          const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(chunks, { type }));
+          a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        }
+      } catch (e) { failed ||= e; }
+      say(failed ? "Video có thể bị thiếu do lỗi khi lưu: " + failed.message : "Đã lưu video.");
+      rec = null; $("btnRec").disabled = false; $("btnRec").textContent = "Quay video"; $("ratio").disabled = false;
+    };
+    r.start(1000);
+    const t0 = Date.now(), show = () => { const s = Math.floor((Date.now() - t0) / 1000); $("btnRec").textContent = `Dừng quay ${Math.floor(s / 60)}:${p(s % 60)}`; };
+    rec = { r, timer: setInterval(show, 1000) }; show();
+    $("ratio").disabled = true;
+    say(src.mic ? "Đang quay." : "Đang quay, micro chưa bật nên video không có giọng nói.");
+  } catch (e) { say("Không quay được: " + e.message); }
+  finally { $("btnRec").disabled = false; }
+};
+addEventListener("beforeunload", e => { if (rec || (outWin && !outWin.closed)) e.preventDefault(); });
+</script>
+</body>
+</html>
