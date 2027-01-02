@@ -35,7 +35,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:13px}
 .fx button{padding:14px 8px}
 kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:12px;margin-left:4px}
 .hint{color:var(--dim);font-size:13px;margin:10px 0 0}
-#products button{display:block;width:100%;text-align:left;margin-top:6px;overflow-wrap:anywhere}
+#products button,#infos button{display:block;width:100%;text-align:left;margin-top:6px;overflow-wrap:anywhere}
 #status{min-height:24px;margin:10px 0 0;color:var(--gold);font-size:14px}
 @media(max-width:800px){main{grid-template-columns:1fr;padding:12px}.stage{position:static}header{position:static;padding:12px}canvas{max-height:60vh}}
 </style>
@@ -55,6 +55,24 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
     <p id="status" role="status"></p>
   </div>
   <div class="panels">
+    <section>
+      <h2>Thông tin shop</h2>
+      <label><input id="shopShow" data-save type="checkbox" checked> Hiện nhãn shop trên hình</label>
+      <label for="shopName">Tên shop</label><input id="shopName" data-save maxlength="40" value="Quân Béo">
+      <label for="shopLine">Dòng phụ (số điện thoại, địa chỉ…)</label><input id="shopLine" data-save maxlength="80" value="TikTok: @shopquanbeo">
+      <label for="logoFile">Logo</label><input id="logoFile" type="file" accept="image/*">
+      <div class="row"><button id="logoClear">Bỏ logo</button></div>
+    </section>
+    <section>
+      <h2>Nội dung buổi live</h2>
+      <label for="infoList">Mỗi dòng: Tiêu đề | Nội dung</label>
+      <textarea id="infoList" data-save placeholder="Giao hàng | Ghi phí và thời gian giao&#10;Đổi trả | Ghi chính sách của shop&#10;Cách đặt | Bấm giỏ hàng, chọn món số 1"></textarea>
+      <div id="infos"></div>
+      <div class="row"><button id="infoNext">Thẻ kế tiếp<kbd>N</kbd></button><button id="infoHide">Ẩn thẻ<kbd>0</kbd></button></div>
+      <label><input id="infoAuto" data-save type="checkbox"> Tự chuyển thẻ</label>
+      <label for="infoSec">Số giây mỗi thẻ</label><input id="infoSec" data-save type="number" min="3" max="600" value="15">
+      <p class="hint">Sửa chữ ở trên thì thẻ đang hiện đổi theo ngay. Khi ghim bình luận của khách, thẻ này tạm nhường chỗ.</p>
+    </section>
     <section>
       <h2>Hiệu ứng</h2>
       <div class="fx" id="fx">
@@ -283,6 +301,8 @@ $("fx").onclick = e => { const b = e.target.closest("button"); if (b) fx[b.datas
 addEventListener("keydown", e => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.("input,textarea,select")) return;
   if (e.key.toLowerCase() === "z") { $("closeup").click(); return; }
+  if (e.key.toLowerCase() === "n") { $("infoNext").click(); return; }
+  if (e.key === "0") { $("infoHide").click(); return; }
   const b = $("fx").children[Number(e.key) - 1];
   if (b) b.click();
 });
@@ -307,6 +327,37 @@ function renderProducts() {
   });
 }
 $("productList").addEventListener("input", renderProducts); renderProducts();
+/* Thẻ nội dung: nhớ vị trí dòng để sửa chữ là hình đổi theo */
+let infos = [], infoAt = -1, infoT0 = 0;
+function showInfo(i) {
+  infoAt = infos.length && i >= 0 ? i % infos.length : -1; infoT0 = performance.now();
+  [...$("infos").children].forEach((b, n) => b.setAttribute("aria-pressed", n === infoAt));
+}
+function renderInfos() {
+  infos = $("infoList").value.split("\n").map(l => { const k = l.indexOf("|"); return k < 0 ? { title: "", text: l.trim() } : { title: l.slice(0, k).trim(), text: l.slice(k + 1).trim() }; }).filter(x => x.title || x.text);
+  $("infos").replaceChildren(...infos.map((x, i) => { const b = document.createElement("button"); b.textContent = x.title || x.text; b.onclick = () => showInfo(i === infoAt ? -1 : i); return b; }));
+  const keep = infoT0; showInfo(infoAt < infos.length ? infoAt : -1); infoT0 = keep;
+}
+$("infoList").addEventListener("input", renderInfos); renderInfos();
+$("infoNext").onclick = () => { if (infos.length) showInfo(infoAt + 1); else say("Chưa có nội dung. Hãy nhập mỗi dòng một thẻ."); };
+$("infoHide").onclick = () => showInfo(-1);
+
+/* Logo lưu thu nhỏ trên máy này */
+let logo = null;
+function setLogo(url) { if (!url) { logo = null; return; } const im = new Image(); im.onload = () => { logo = im; }; im.src = url; }
+try { setLogo(localStorage.getItem(KEY + "-logo")); } catch {}
+$("logoFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const im = await createImageBitmap(f), c = document.createElement("canvas"), k = Math.min(1, 256 / Math.max(im.width, im.height));
+    c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    const url = c.toDataURL("image/png"); setLogo(url); say("Đã đổi logo.");
+    try { localStorage.setItem(KEY + "-logo", url); } catch { say("Đã đổi logo nhưng trình duyệt không lưu được cho lần sau."); }
+  } catch { say("Không đọc được ảnh logo này. Hãy thử ảnh PNG hoặc JPG."); }
+  e.target.value = "";
+};
+$("logoClear").onclick = () => { setLogo(null); try { localStorage.removeItem(KEY + "-logo"); } catch {} };
 $("turnBtn").onclick = () => {
   $("camTurn").value = String((Number($("camTurn").value) + 90) % 360);
   $("camTurn").dispatchEvent(new Event("input"));
@@ -386,6 +437,18 @@ function draw() {
   if (!ready("screen") && !ready("cam") && !green) text("Chưa bật màn hình hoặc camera", W / 2, H / 2, 44, "#a7adba", W - 80, 500, "center");
 
   let y = top;
+  const shop = $("shopName").value.trim(), line = $("shopLine").value.trim();
+  if ($("shopShow").checked && (shop || line || logo)) {
+    const h = shop && line ? 124 : 92, lw = logo ? h - 20 : 0, maxT = Math.min(W - m * 2, 820) - lw - 60;
+    ctx.font = `800 46px ${FONT}`; let tw = ctx.measureText(shop).width;
+    ctx.font = `500 30px ${FONT}`; tw = Math.min(maxT, Math.max(tw, ctx.measureText(line).width));
+    box(m, y, (lw ? lw + 20 : 0) + (tw ? tw + 40 : 0), h, "rgba(21,23,28,.88)");
+    if (logo) { const k = Math.min(lw / logo.width, lw / logo.height), a = logo.width * k, b = logo.height * k; ctx.drawImage(logo, m + 10 + (lw - a) / 2, y + 10 + (lw - b) / 2, a, b); }
+    const tx = m + (lw ? lw + 20 : 20);
+    if (shop) text(shop, tx, y + (line ? 44 : 47), 46, "#ffc93c", maxT, 800);
+    if (line) text(line, tx, y + (shop ? 92 : 47), 30, "#ffffff", maxT, 500);
+    y += h + 20;
+  }
   const tick = $("ticker").value.trim();
   if (tick) {
     box(0, y, W, 68, "#ff4d5e", 0);
@@ -417,6 +480,15 @@ function draw() {
     box(m, by, cardW, h, "rgba(21,23,28,.9)");
     text(comment.name, m + 36, by + 46, 34, "#ffc93c", cardW - 72);
     lines.forEach((l, i) => text(l, m + 36, by + 104 + i * 54, 42, "#ffffff", cardW - 72, 500));
+    by -= 20;
+  }
+  if (infoAt >= 0 && $("infoAuto").checked && t - infoT0 > Math.max(3, Number($("infoSec").value) || 15) * 1000) showInfo(infoAt + 1);
+  const info = comment ? null : infos[infoAt];
+  if (info) {
+    const lines = info.text ? wrap(info.text, 42, cardW - 72, 4) : [], head = info.title ? 62 : 0, h = 44 + head + lines.length * 54; by -= h;
+    box(m, by, cardW, h, "#ffc93c");
+    if (info.title) text(info.title, m + 36, by + 52, 46, "#1b1503", cardW - 72, 800);
+    lines.forEach((l, i) => text(l, m + 36, by + head + 49 + i * 54, 42, "#1b1503", cardW - 72, 500));
     by -= 20;
   }
   if (ready("cam") && !full) {
