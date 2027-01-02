@@ -109,6 +109,16 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
       <input id="ticker" data-save maxlength="200" placeholder="Bấm theo dõi để nhận thông báo phiên live sau">
     </section>
     <section>
+      <h2>Chọn camera và micro</h2>
+      <label for="camDev">Camera</label><select id="camDev"><option value="">Mặc định</option></select>
+      <label for="micDev">Micro</label><select id="micDev"><option value="">Mặc định</option></select>
+      <p class="hint">Bật camera hoặc micro một lần để hiện tên thiết bị. Điện thoại nối làm webcam cũng nằm trong danh sách này.</p>
+      <p class="hint"><b>Dùng điện thoại làm camera</b><br>
+      1. Cài DroidCam trên cả điện thoại và máy tính.<br>
+      2. Nối bằng cáp USB, hoặc cho hai máy vào cùng một Wi-Fi rồi nhập địa chỉ hiện trên điện thoại vào máy tính.<br>
+      3. Khi máy tính đã thấy hình, chọn camera điện thoại ở danh sách trên.</p>
+    </section>
+    <section>
       <h2>Khung hình</h2>
       <div class="two">
         <div><label for="ratio">Khổ hình</label><select id="ratio" data-save><option value="p">Dọc 9:16</option><option value="l">Ngang 16:9</option></select></div>
@@ -169,10 +179,32 @@ function stopSrc(kind) {
   btn[kind].setAttribute("aria-pressed", "false");
   if (kind === "cam") { closeup = false; $("closeup").setAttribute("aria-pressed", "false"); }
 }
+const devSel = { cam: $("camDev"), mic: $("micDev") };
+const wanted = k => devSel[k].value ? { deviceId: { exact: devSel[k].value } } : {};
+async function listDevices() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  for (const [k, kind] of [["cam", "videoinput"], ["mic", "audioinput"]]) {
+    const el = devSel[k], keep = saved[el.id] || "";
+    const list = all.filter(d => d.kind === kind && d.deviceId && d.label && d.deviceId !== "default");
+    el.replaceChildren(new Option("Mặc định", ""), ...list.map(d => new Option(d.label, d.deviceId)));
+    // Mã thiết bị có thể đổi sau khi xoá dữ liệu trang, nên dò thêm theo tên
+    const hit = list.find(d => d.deviceId === keep) || (keep && list.find(d => d.label === saved[el.id + "Name"]));
+    el.value = hit ? hit.deviceId : "";
+  }
+}
+navigator.mediaDevices?.addEventListener?.("devicechange", listDevices);
+listDevices();
+for (const k of ["cam", "mic"]) devSel[k].addEventListener("change", async () => {
+  saved[devSel[k].id] = devSel[k].value;
+  saved[devSel[k].id + "Name"] = devSel[k].selectedOptions[0].text;
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+  if (src[k]) { stopSrc(k); await toggle(k); }
+});
 const ask = {
   screen: () => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true }),
-  cam: () => navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } } }),
-  mic: () => navigator.mediaDevices.getUserMedia({ audio: true })
+  cam: () => navigator.mediaDevices.getUserMedia({ video: { ...wanted("cam"), width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } }),
+  mic: () => navigator.mediaDevices.getUserMedia({ audio: { ...wanted("mic") } })
 };
 const label = { screen: "màn hình", cam: "camera", mic: "micro" };
 async function toggle(kind) {
@@ -181,8 +213,14 @@ async function toggle(kind) {
     say("Trình duyệt này không hỗ trợ. Hãy mở bằng Chrome hoặc Edge trên máy tính."); return;
   }
   btn[kind].disabled = true;
+  if (devSel[kind]) devSel[kind].disabled = true;
   try {
-    const s = await ask[kind]();
+    let s = await ask[kind]();
+    if (devSel[kind]) { // Lần đầu cấp quyền mới thấy tên thiết bị, khi đó mở lại đúng thiết bị đã chọn
+      await listDevices();
+      const id = devSel[kind].value;
+      if (id && s.getTracks()[0].getSettings().deviceId !== id) { s.getTracks().forEach(t => t.stop()); s = await ask[kind](); }
+    }
     src[kind] = s;
     s.getTracks()[0].addEventListener("ended", () => {
       if (src[kind] === s) { stopSrc(kind); say("Nguồn " + label[kind] + " đã dừng."); }
@@ -193,14 +231,17 @@ async function toggle(kind) {
       nodes[kind].connect(m.out);
     }
     btn[kind].setAttribute("aria-pressed", "true");
-    say("Đã bật " + label[kind] + ".");
     if (vids[kind]) { vids[kind].srcObject = s; await vids[kind].play(); }
+    const size = kind === "cam" ? ` (${vids.cam.videoWidth}×${vids.cam.videoHeight})` : "";
+    say("Đã bật " + label[kind] + (devSel[kind] ? ": " + s.getTracks()[0].label + size : "") + ".");
   } catch (e) {
     stopSrc(kind);
     say(e.name === "NotAllowedError" ? "Chưa được cấp quyền dùng " + label[kind] + "."
       : e.name === "NotFoundError" ? "Không tìm thấy " + label[kind] + " trên máy."
+      : e.name === "NotReadableError" ? "Phần mềm khác đang dùng " + label[kind] + ". Hãy tắt ở phần mềm đó rồi thử lại."
+      : e.name === "OverconstrainedError" ? "Không thấy " + label[kind] + " đã chọn. Hãy kiểm tra kết nối điện thoại."
       : "Không bật được " + label[kind] + ": " + e.message);
-  } finally { btn[kind].disabled = false; }
+  } finally { btn[kind].disabled = false; if (devSel[kind]) devSel[kind].disabled = false; }
 }
 for (const k of Object.keys(btn)) btn[k].onclick = () => toggle(k);
 
