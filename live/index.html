@@ -112,6 +112,10 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
       <h2>Chọn camera và micro</h2>
       <label for="camDev">Camera</label><select id="camDev"><option value="">Mặc định</option></select>
       <label for="micDev">Micro</label><select id="micDev"><option value="">Mặc định</option></select>
+      <label for="camTurn">Xoay camera</label>
+      <select id="camTurn" data-save><option value="0">Không xoay</option><option value="90">Xoay phải 90°</option><option value="270">Xoay trái 90°</option><option value="180">Lộn ngược 180°</option></select>
+      <div class="row"><button id="turnBtn">Xoay tiếp 90°</button></div>
+      <p class="hint">Điện thoại dựng đứng mà hình nằm ngang thì bấm xoay đến khi đứng đúng chiều.</p>
       <p class="hint">Bật camera hoặc micro một lần để hiện tên thiết bị. Điện thoại nối làm webcam cũng nằm trong danh sách này.</p>
       <p class="hint"><b>Dùng điện thoại làm camera</b><br>
       1. Cài DroidCam trên cả điện thoại và máy tính.<br>
@@ -303,6 +307,10 @@ function renderProducts() {
   });
 }
 $("productList").addEventListener("input", renderProducts); renderProducts();
+$("turnBtn").onclick = () => {
+  $("camTurn").value = String((Number($("camTurn").value) + 90) % 360);
+  $("camTurn").dispatchEvent(new Event("input"));
+};
 let closeup = false;
 $("closeup").onclick = () => {
   if (!closeup && !src.cam) { say("Hãy bật camera trước khi soi cận."); return; }
@@ -340,10 +348,12 @@ $("drawHide").onclick = () => { lucky = null; };
 function setRatio() { [canvas.width, canvas.height] = $("ratio").value === "p" ? [1080, 1920] : [1920, 1080]; parts = []; }
 $("ratio").addEventListener("change", setRatio); setRatio();
 function drawVideo(v, x, y, w, h, mode, flip, zoom = 1) {
-  const s = (mode === "cover" ? Math.max : Math.min)(w / v.videoWidth, h / v.videoHeight) * zoom;
+  const turn = v === vids.cam ? Number($("camTurn").value) : 0, side = turn % 180 !== 0;
+  const s = (mode === "cover" ? Math.max : Math.min)(w / (side ? v.videoHeight : v.videoWidth), h / (side ? v.videoWidth : v.videoHeight)) * zoom;
   const dw = v.videoWidth * s, dh = v.videoHeight * s;
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   ctx.translate(x + w / 2, y + h / 2); if (flip) ctx.scale(-1, 1);
+  if (turn) ctx.rotate(turn * Math.PI / 180);
   ctx.drawImage(v, -dw / 2, -dh / 2, dw, dh); ctx.restore();
 }
 const ready = k => src[k] && vids[k].readyState >= 2 && vids[k].videoWidth;
